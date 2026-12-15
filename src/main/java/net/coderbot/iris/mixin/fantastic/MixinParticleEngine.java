@@ -5,6 +5,7 @@ import net.coderbot.iris.Iris;
 import net.coderbot.iris.fantastic.IrisParticleRenderTypes;
 import net.coderbot.iris.fantastic.ParticleRenderingPhase;
 import net.coderbot.iris.fantastic.PhasedParticleEngine;
+import net.coderbot.iris.layer.GbufferPrograms;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.ParticleRenderType;
 import org.spongepowered.asm.mixin.Final;
@@ -86,5 +87,6 @@ public class MixinParticleEngine implements PhasedParticleEngine {
 	@Override
 	public void setParticleRenderingPhase(ParticleRenderingPhase phase) {
 		this.phase = phase;
+		GbufferPrograms.setRenderingTranslucentParticles(phase == ParticleRenderingPhase.TRANSLUCENT);
 	}
 }

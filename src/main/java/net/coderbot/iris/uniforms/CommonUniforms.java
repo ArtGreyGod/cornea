@@ -81,12 +81,6 @@ public final class CommonUniforms {
 	public static void addDynamicUniforms(DynamicUniformHolder uniforms) {
 		FogUniforms.addFogUniforms(uniforms);
 
-		uniforms.uniform1i("entityId", CapturedRenderingState.INSTANCE::getCurrentRenderedEntity,
-				CapturedRenderingState.INSTANCE.getEntityIdNotifier());
-
-		uniforms.uniform1i("blockEntityId", CapturedRenderingState.INSTANCE::getCurrentRenderedBlockEntity,
-				CapturedRenderingState.INSTANCE.getBlockEntityIdNotifier());
-
 		// TODO: OptiFine doesn't think that atlasSize is a "dynamic" uniform,
 		//       but we do. How will custom uniforms depending on atlasSize work?
 		uniforms.uniform2i("atlasSize", () -> {
@@ -144,6 +138,9 @@ public final class CommonUniforms {
 			// just a dummy value for shaders where entityColor isn't supplied through a vertex attribute (and thus is
 			// not available) - suppresses warnings. See AttributeShaderTransformer for the actual entityColor code.
 			.uniform4f(ONCE, "entityColor", Vector4f::new)
+			.uniform1i(ONCE, "entityId", () -> -1)
+			.uniform1i(ONCE, "blockEntityId", () -> -1)
+			.uniform1i(ONCE, "currentRenderedItemId", () -> -1)
 			.uniform1f(PER_TICK, "playerMood", CommonUniforms::getPlayerMood)
 			.uniform2i(PER_FRAME, "eyeBrightness", CommonUniforms::getEyeBrightness)
 			.uniform2i(PER_FRAME, "eyeBrightnessSmooth", () -> {

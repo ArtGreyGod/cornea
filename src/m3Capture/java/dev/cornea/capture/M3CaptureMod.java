@@ -7,6 +7,8 @@ import dev.cornea.glcore.gl.GlCoreContext;
 import dev.cornea.pupil.client.gui.options.control.ControlElement;
 import dev.cornea.pupil.client.util.Dim2i;
 import net.coderbot.iris.Iris;
+import net.coderbot.iris.colorspace.ColorSpace;
+import net.coderbot.iris.gui.option.IrisVideoSettings;
 import net.coderbot.iris.config.CorneaRuntimeSettings;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
 import net.coderbot.iris.pipeline.WorldRenderingPipeline;
@@ -196,9 +198,10 @@ public final class M3CaptureMod implements ClientModInitializer {
                 boolean enabled = !pack.equals("off");
                 Iris.getIrisConfig().setShaderPackName(enabled ? pack : null);
                 Iris.getIrisConfig().setShadersEnabled(enabled);
+                IrisVideoSettings.colorSpace = ColorSpace.valueOf(System.getProperty("cornea.colorSpace", "SRGB"));
                 Iris.getIrisConfig().save();
                 Iris.reload();
-                sceneIndex = pack.equals(FEATURE_TEST_PACK) ? Scene.DAY.ordinal() : 0;
+                sceneIndex = pack.equals(FEATURE_TEST_PACK) ? Scene.ENTITIES.ordinal() : 0;
                 transition(Phase.SCENES);
                 break;
             }
@@ -517,6 +520,7 @@ public final class M3CaptureMod implements ClientModInitializer {
         runServerCommand(server, "summon item " + (baseX + 3.5) + " " + (baseY + 1) + " " + (baseZ + 5.5)
                 + " {Item:{id:diamond,Count:1b},Age:-32768,PickupDelay:32767}");
         overworld.setBlockAndUpdate(new BlockPos(baseX + 4, baseY + 1, baseZ + 7), Blocks.CHEST.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX + 2, baseY + 1, baseZ + 4), Blocks.TORCH.defaultBlockState());
         runServerCommand(server, "replaceitem entity @a weapon.mainhand diamond_sword");
         runServerCommand(server, "replaceitem entity @a weapon.offhand torch");
 

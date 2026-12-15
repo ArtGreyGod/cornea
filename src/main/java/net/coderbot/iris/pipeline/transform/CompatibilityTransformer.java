@@ -8,10 +8,12 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import io.github.douira.glsl_transformer.ast.node.expression.Expression;
 import net.coderbot.iris.Iris;
+import net.coderbot.iris.pipeline.ShaderPrinter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -33,9 +35,12 @@ import io.github.douira.glsl_transformer.ast.node.type.qualifier.StorageQualifie
 import io.github.douira.glsl_transformer.ast.node.type.qualifier.StorageQualifier.StorageType;
 import io.github.douira.glsl_transformer.ast.node.type.qualifier.TypeQualifier;
 import io.github.douira.glsl_transformer.ast.node.type.qualifier.TypeQualifierPart;
+import io.github.douira.glsl_transformer.ast.node.type.specifier.ArraySpecifier;
 import io.github.douira.glsl_transformer.ast.node.type.specifier.BuiltinNumericTypeSpecifier;
 import io.github.douira.glsl_transformer.ast.node.type.specifier.FunctionPrototype;
 import io.github.douira.glsl_transformer.ast.node.type.specifier.TypeSpecifier;
+import io.github.douira.glsl_transformer.ast.node.type.struct.StructDeclarator;
+import io.github.douira.glsl_transformer.ast.node.type.struct.StructMember;
 import io.github.douira.glsl_transformer.ast.query.Root;
 import io.github.douira.glsl_transformer.ast.query.match.AutoHintedMatcher;
 import io.github.douira.glsl_transformer.ast.query.match.Matcher;
@@ -44,7 +49,6 @@ import io.github.douira.glsl_transformer.ast.transform.ASTParser;
 import io.github.douira.glsl_transformer.ast.transform.Template;
 import io.github.douira.glsl_transformer.util.Type;
 import net.coderbot.iris.gl.shader.ShaderType;
-import net.coderbot.iris.pipeline.PatchedShaderPrinter;
 
 public class CompatibilityTransformer {
 	static Logger LOGGER = LogManager.getLogger(CompatibilityTransformer.class);
@@ -99,7 +103,7 @@ public class CompatibilityTransformer {
 				// TODO: integrate into debug mode (allow user to disable this behavior for
 				// debugging purposes)
 				unusedFunctions.add(definition);
-				if (PatchedShaderPrinter.prettyPrintShaders) {
+				if (ShaderPrinter.isEnabled()) {
 					LOGGER.warn("Removing unused function " + functionName);
 				} else if (unusedFunctions.size() == 1) {
 					LOGGER.warn(
@@ -196,6 +200,31 @@ public class CompatibilityTransformer {
 		if (constDeclarationHit) {
 			LOGGER.warn(
 					"Removed the const keyword from declarations that use const parameters. See debugging.md for more information.");
+		}
+
+		// transform that moves unsized array specifiers on struct members from the type
+		// to the identifier of a type and init declaration. Some drivers appear to not
+		// be able to detect the unsized array if it's on the type.
+		for (StructMember structMember : root.nodeIndex.getStream(StructMember.class).collect(Collectors.toList())) {
+			TypeSpecifier typeSpecifier = structMember.getType().getTypeSpecifier();
+			ArraySpecifier arraySpecifier = typeSpecifier.getArraySpecifier();
+			if (arraySpecifier == null || !arraySpecifier.getChildren().isEmpty()) {
+				continue;
+			}
+
+			// remove itself from the parent (makes it null)
+			arraySpecifier.detach();
+
+			// move the empty array specifier to all members
+			boolean reusedOriginal = false;
+			for (StructDeclarator declarator : structMember.getDeclarators()) {
+				if (declarator.getArraySpecifier() != null) {
+					throw new IllegalStateException("Member already has an array specifier");
+				}
+
+				declarator.setArraySpecifier(reusedOriginal ? arraySpecifier.cloneInto(root) : arraySpecifier);
+				reusedOriginal = true;
+			}
 		}
 
 		// remove empty external declarations
@@ -446,6 +475,12 @@ public class CompatibilityTransformer {
 
 							Type inType = inTypeSpecifier.type;
 							Type outType = outTypeSpecifier.type;
+
+							// an array here means that both declarations are arrays, and that this isn't just the
+							// extra array level that geometry shader inputs have
+							if (outTypeSpecifier.getArraySpecifier() != null) {
+								continue;
+							}
 
 							// skip if the type matches, nothing has to be done
 							if (inType == outType) {
