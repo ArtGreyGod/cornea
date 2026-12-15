@@ -179,6 +179,7 @@ if (isMacArm64) {
 
 tasks.withType(JavaExec).configureEach { task ->
     if (task.name.startsWith('runClient') || task.name.startsWith('runM3')) {
+        task.dependsOn 'installFeatureTestPack'
         if (task.name.startsWith('runClient')) {
             task.systemProperty('cornea.disablePupil', System.getProperty('cornea.disablePupil', 'false'))
         }
@@ -208,6 +209,16 @@ tasks.withType(JavaExec).configureEach { task ->
 }
 
 // Runs the M3 captures against the packaged release jar and production (intermediary) Minecraft instead of dev classes.
+tasks.register('installFeatureTestPack', Copy) {
+    from 'src/testpack'
+    into 'run/shaderpacks'
+}
+
+tasks.register('installFeatureTestPackProduction', Copy) {
+    from 'src/testpack'
+    into 'run/production/shaderpacks'
+}
+
 tasks.register('m3CaptureJar', Jar) {
     from sourceSets.m3Capture.output
     archiveClassifier = 'm3-capture-dev'
@@ -238,6 +249,7 @@ tasks.register('runM3ProductionCapture', net.fabricmc.loom.task.prod.ClientProdu
         def defaults = files(classpath.from.collect())
         classpath.setFrom(defaults.filter { !(it.name =~ /^(fabric-loader|sponge-mixin|asm)-/) }, productionLoader, productionLoaderLibraries)
     }
+    dependsOn tasks.named('installFeatureTestPackProduction')
     mods.from(tasks.named('remapM3CaptureJar'))
     runDir = layout.projectDirectory.dir('run/production')
     programArgs.addAll('--width', '1280', '--height', '720')

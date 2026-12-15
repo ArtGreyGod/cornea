@@ -2,12 +2,24 @@ package net.coderbot.iris.pipeline.transform;
 
 import io.github.douira.glsl_transformer.job_parameter.JobParameters;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import net.coderbot.iris.gl.texture.TextureType;
+import net.coderbot.iris.helpers.Tri;
+import net.coderbot.iris.shaderpack.texture.TextureStage;
+
 class Parameters extends JobParameters {
 	public final Patch patch;
 	public PatchShaderType type;
 
-	public Parameters(Patch patch) {
+	/** The stage that custom textures are looked up for. */
+	public final TextureStage stage;
+	/** Maps samplers with a particular type to the names of the custom textures that replace them. */
+	public final Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap;
+
+	public Parameters(Patch patch, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
 		this.patch = patch;
+		this.stage = stage;
+		this.textureMap = textureMap;
 	}
 
 	@Override
@@ -16,6 +28,8 @@ class Parameters extends JobParameters {
 		int result = 1;
 		result = prime * result + ((patch == null) ? 0 : patch.hashCode());
 		result = prime * result + ((type == null) ? 0 : type.hashCode());
+		result = prime * result + stage.hashCode();
+		result = prime * result + textureMap.hashCode();
 		return result;
 	}
 
@@ -31,6 +45,8 @@ class Parameters extends JobParameters {
 		if (patch != other.patch)
 			return false;
 		if (type != other.type)
+			return false;
+		if (stage != other.stage || !textureMap.equals(other.textureMap))
 			return false;
 		return true;
 	}

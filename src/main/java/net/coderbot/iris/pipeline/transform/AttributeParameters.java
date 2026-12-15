@@ -2,12 +2,18 @@ package net.coderbot.iris.pipeline.transform;
 
 import net.coderbot.iris.gbuffer_overrides.matching.InputAvailability;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import net.coderbot.iris.gl.texture.TextureType;
+import net.coderbot.iris.helpers.Tri;
+import net.coderbot.iris.shaderpack.texture.TextureStage;
+
 class AttributeParameters extends Parameters {
 	public final boolean hasGeometry;
 	public final InputAvailability inputs;
 
-	public AttributeParameters(Patch patch, boolean hasGeometry, InputAvailability inputs) {
-		super(patch);
+	public AttributeParameters(Patch patch, boolean hasGeometry, InputAvailability inputs,
+							   Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		super(patch, TextureStage.GBUFFERS_AND_SHADOW, textureMap);
 		this.hasGeometry = hasGeometry;
 		this.inputs = inputs;
 	}

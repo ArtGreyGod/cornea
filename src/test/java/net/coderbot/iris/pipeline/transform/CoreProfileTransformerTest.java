@@ -1,6 +1,11 @@
 package net.coderbot.iris.pipeline.transform;
 
 import net.coderbot.iris.gbuffer_overrides.matching.InputAvailability;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import net.coderbot.iris.gl.texture.TextureType;
+import net.coderbot.iris.helpers.Tri;
+import net.coderbot.iris.shaderpack.texture.TextureStage;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -16,20 +21,22 @@ public class CoreProfileTransformerTest {
 	private static final String FRAGMENT = "#version 120\nvoid main() { gl_FragData[0] = vec4(1.0); }\n";
 	private static final InputAvailability ALL = new InputAvailability(true, true, true);
 
+	private static final Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> NO_TEXTURES = new Object2ObjectOpenHashMap<>();
+
 	private static String normalize(String source) {
 		return source.replaceAll("\\s+", " ").replaceAll(" ?([(),;{}=*\\[\\]]) ?", "$1");
 	}
 
 	private static String vertex(String source) {
-		return normalize(TransformPatcher.patchAttributes(source, null, FRAGMENT, ALL).get(PatchShaderType.VERTEX));
+		return normalize(TransformPatcher.patchAttributes(source, null, FRAGMENT, ALL, NO_TEXTURES).get(PatchShaderType.VERTEX));
 	}
 
 	private static String fragment(String source) {
-		return normalize(TransformPatcher.patchAttributes(VERTEX, null, source, ALL).get(PatchShaderType.FRAGMENT));
+		return normalize(TransformPatcher.patchAttributes(VERTEX, null, source, ALL, NO_TEXTURES).get(PatchShaderType.FRAGMENT));
 	}
 
 	private static String compositeFragment(String source) {
-		return normalize(TransformPatcher.patchComposite(VERTEX, null, source).get(PatchShaderType.FRAGMENT));
+		return normalize(TransformPatcher.patchComposite(VERTEX, null, source, TextureStage.COMPOSITE_AND_FINAL, NO_TEXTURES).get(PatchShaderType.FRAGMENT));
 	}
 
 	private static void assertContains(String source, String expected) {
@@ -162,6 +169,32 @@ public class CoreProfileTransformerTest {
 	}
 
 	@Test
+	void upgradesComputeShaders() {
+		String result = normalize(TransformPatcher.patchCompute("#version 430 compatibility\nlayout(local_size_x = 8) in;\n"
+				+ "uniform sampler2D a;\nlayout(rgba8) uniform image2D img;\n"
+				+ "void main() { imageStore(img, ivec2(0), texture2D(a, vec2(0.0))); }", TextureStage.SHADOWCOMP, NO_TEXTURES));
+		assertTrue(result.startsWith("#version 430 core"), result);
+		assertContains(result, "texture(a,vec2(");
+		assertLacks(result, "iris_ffAlphaTest");
+	}
+
+	@Test
+	void renamesCustomTexturesOnlyWhenTypeAndStageMatch() {
+		Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textures = new Object2ObjectOpenHashMap<>();
+		textures.put(new Tri<>("depthtex0", TextureType.TEXTURE_3D, TextureStage.COMPOSITE_AND_FINAL), "custom0");
+		textures.put(new Tri<>("colortex1", TextureType.TEXTURE_3D, TextureStage.COMPOSITE_AND_FINAL), "custom1");
+		textures.put(new Tri<>("colortex2", TextureType.TEXTURE_2D, TextureStage.DEFERRED), "custom2");
+		String result = normalize(TransformPatcher.patchComposite(VERTEX, null, "#version 130\nuniform sampler3D depthtex0;\n"
+				+ "uniform sampler2D colortex1;\nuniform sampler2D colortex2;\nvoid main() { gl_FragData[0] = texture3D(depthtex0, vec3(0.0))"
+				+ " + texture2D(colortex1, vec2(0.0)) + texture2D(colortex2, vec2(0.0)); }",
+				TextureStage.COMPOSITE_AND_FINAL, textures).get(PatchShaderType.FRAGMENT));
+		assertContains(result, "uniform sampler3D custom0;");
+		assertContains(result, "texture(custom0,vec3(");
+		assertContains(result, "uniform sampler2D colortex1;");
+		assertContains(result, "uniform sampler2D colortex2;");
+	}
+
+	@Test
 	void compositesHaveNoAlphaTest() {
 		assertLacks(compositeFragment(FRAGMENT), "iris_ffAlphaTest");
 	}
@@ -172,7 +205,7 @@ public class CoreProfileTransformerTest {
 				"#version 120\nvoid main() { gl_Position = ftransform(); gl_FrontColor = gl_Color; gl_TexCoord[0] = gl_MultiTexCoord0; }",
 				null,
 				"#version 120\nuniform sampler2D tex;\nvoid main() { gl_FragData[0] = texture2D(tex, gl_TexCoord[0].st) * gl_Color * gl_FogFragCoord; }",
-				ALL);
+				ALL, NO_TEXTURES);
 		String vertex = normalize(result.get(PatchShaderType.VERTEX));
 		String fragment = normalize(result.get(PatchShaderType.FRAGMENT));
 
@@ -197,7 +230,7 @@ public class CoreProfileTransformerTest {
 	void sodiumTerrainKeepsItsOwnAttributes() {
 		Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				"#version 120\nvarying vec4 color;\nvoid main() { gl_Position = ftransform(); color = gl_Color; }",
-				null, FRAGMENT);
+				null, FRAGMENT, NO_TEXTURES);
 		String vertex = normalize(result.get(PatchShaderType.VERTEX));
 		assertContains(vertex, "in vec3 iris_Pos;");
 		assertContains(vertex, "in vec4 iris_Color;");

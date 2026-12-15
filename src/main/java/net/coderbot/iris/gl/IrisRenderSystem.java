@@ -6,12 +6,14 @@ import net.coderbot.iris.vendored.joml.Vector3i;
 import dev.cornea.glcore.gl.GlCoreContext;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.gl.program.FixedFunctionUniforms;
+import net.coderbot.iris.mixin.GlStateManagerAccessor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBDirectStateAccess;
+import org.lwjgl.opengl.ARBDrawBuffersBlend;
 import org.lwjgl.opengl.EXTShaderImageLoadStore;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL40C;
 import org.lwjgl.opengl.GL42C;
@@ -73,10 +75,22 @@ public class IrisRenderSystem {
 		GL30C.glBindAttribLocation(program, index, name);
 	}
 
+	public static void texImage1D(int texture, int target, int level, int internalformat, int width, int border, int format, int type, @Nullable ByteBuffer pixels) {
+		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
+		IrisRenderSystem.bindTextureForSetup(target, texture);
+		GL30C.glTexImage1D(target, level, internalformat, width, border, format, type, pixels);
+	}
+
 	public static void texImage2D(int texture, int target, int level, int internalformat, int width, int height, int border, int format, int type, @Nullable ByteBuffer pixels) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
-		GlStateManager._bindTexture(texture);
+		IrisRenderSystem.bindTextureForSetup(target, texture);
 		GL30C.glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
+	}
+
+	public static void texImage3D(int texture, int target, int level, int internalformat, int width, int height, int depth, int border, int format, int type, @Nullable ByteBuffer pixels) {
+		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
+		IrisRenderSystem.bindTextureForSetup(target, texture);
+		GL30C.glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, pixels);
 	}
 
 	public static void uniformMatrix4fv(int location, boolean transpose, FloatBuffer matrix) {
@@ -267,9 +281,21 @@ public class IrisRenderSystem {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
 		GL40C.glBlendFuncSeparatei(buffer, srcRGB, dstRGB, srcAlpha, dstAlpha);
   }
-  
-	public static void bindTextureToUnit(int unit, int texture) {
-		dsaState.bindTextureToUnit(unit, texture);
+
+	/**
+	 * Binds a texture to the active texture unit so that it can be configured.
+	 */
+	public static void bindTextureForSetup(int target, int texture) {
+		if (target == GL11C.GL_TEXTURE_2D) {
+			GlStateManager._bindTexture(texture);
+		} else {
+			// Only 2D bindings are tracked
+			GL30C.glBindTexture(target, texture);
+		}
+	}
+
+	public static void bindTextureToUnit(int target, int unit, int texture) {
+		dsaState.bindTextureToUnit(target, unit, texture);
 	}
 
 	// These functions are deprecated; cornea-glcore emulates the matrix stacks they use.
@@ -317,7 +343,7 @@ public class IrisRenderSystem {
 
 		void copyTexSubImage2D(int destTexture, int target, int i, int i1, int i2, int i3, int i4, int width, int height);
 
-		void bindTextureToUnit(int unit, int texture);
+		void bindTextureToUnit(int target, int unit, int texture);
 
 		int bufferStorage(int target, float[] data, int usage);
 
@@ -376,11 +402,17 @@ public class IrisRenderSystem {
 		}
 
 		@Override
-		public void bindTextureToUnit(int unit, int texture) {
+		public void bindTextureToUnit(int target, int unit, int texture) {
 			if (texture == 0) {
-				super.bindTextureToUnit(unit, texture);
+				super.bindTextureToUnit(target, unit, texture);
 			} else {
 				ARBDirectStateAccess.glBindTextureUnit(unit, texture);
+
+				// Keep the emulated state in sync, or the next bind of this texture unit might be skipped.
+				if (target == GL11C.GL_TEXTURE_2D) {
+					GlCoreContext.get().state().boundTextures2D[unit] = texture;
+					GlCoreContext.get().state().glCachedBoundTextures2D[unit] = texture;
+				}
 			}
 		}
 
@@ -421,19 +453,19 @@ public class IrisRenderSystem {
 
 		@Override
 		public void texParameteri(int texture, int target, int pname, int param) {
-			GlStateManager._bindTexture(texture);
+			bindTextureForSetup(target, texture);
 			GL30C.glTexParameteri(target, pname, param);
 		}
 
 		@Override
 		public void texParameterf(int texture, int target, int pname, float param) {
-			GlStateManager._bindTexture(texture);
+			bindTextureForSetup(target, texture);
 			GL30C.glTexParameterf(target, pname, param);
 		}
 
 		@Override
 		public void texParameteriv(int texture, int target, int pname, int[] params) {
-			GlStateManager._bindTexture(texture);
+			bindTextureForSetup(target, texture);
 			GL30C.glTexParameteriv(target, pname, params);
 		}
 
@@ -451,7 +483,7 @@ public class IrisRenderSystem {
 
 		@Override
 		public int getTexParameteri(int texture, int target, int pname) {
-			GlStateManager._bindTexture(texture);
+			bindTextureForSetup(target, texture);
 			return GL30C.glGetTexParameteri(target, pname);
 		}
 
@@ -464,9 +496,11 @@ public class IrisRenderSystem {
 		}
 
 		@Override
-		public void bindTextureToUnit(int unit, int texture) {
+		public void bindTextureToUnit(int target, int unit, int texture) {
+			int activeTexture = GL30C.GL_TEXTURE0 + GlStateManagerAccessor.getActiveTexture();
 			GlStateManager._activeTexture(GL30C.GL_TEXTURE0 + unit);
-			GlStateManager._bindTexture(texture);
+			bindTextureForSetup(target, texture);
+			GlStateManager._activeTexture(activeTexture);
 		}
 
 		@Override

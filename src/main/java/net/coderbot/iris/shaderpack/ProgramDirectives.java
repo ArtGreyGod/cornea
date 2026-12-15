@@ -20,6 +20,7 @@ public class ProgramDirectives {
 	private static final ImmutableList<String> LEGACY_RENDER_TARGETS = PackRenderTargetDirectives.LEGACY_RENDER_TARGETS;
 
 	private final int[] drawBuffers;
+	private boolean unknownDrawBuffers;
 	private final float viewportScale;
 	@Nullable
 	private final AlphaTestOverride alphaTestOverride;
@@ -62,7 +63,10 @@ public class ProgramDirectives {
 			} else {
 				throw new IllegalStateException("Unhandled comment directive type!");
 			}
-		}).orElse(new int[] { 0 });
+		}).orElseGet(() -> {
+			unknownDrawBuffers = true;
+			return new int[] { 0 };
+		});
 
 		if (properties != null) {
 			viewportScale = properties.getViewportScaleOverrides().getOrDefault(source.getName(), 1.0f);
@@ -154,6 +158,13 @@ public class ProgramDirectives {
 		} else {
 			return Optional.empty();
 		}
+	}
+
+	/**
+	 * @return whether the program doesn't say which buffers it writes to, in which case {@link #getDrawBuffers()} is a guess
+	 */
+	public boolean hasUnknownDrawBuffers() {
+		return unknownDrawBuffers;
 	}
 
 	public int[] getDrawBuffers() {

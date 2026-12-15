@@ -69,7 +69,9 @@ public final class M3CaptureMod implements ClientModInitializer {
     private String[] packs;
     private int packIndex = 0;
     private int sceneIndex = 0;
+    private static final String FEATURE_TEST_PACK = "cornea-feature-test";
     private final List<String> sceneReports = new ArrayList<>();
+    private final List<String> featureReports = new ArrayList<>();
 
     private File outputDir;
     private Phase phase = Phase.WAIT_TITLE_SCREEN;
@@ -196,7 +198,7 @@ public final class M3CaptureMod implements ClientModInitializer {
                 Iris.getIrisConfig().setShadersEnabled(enabled);
                 Iris.getIrisConfig().save();
                 Iris.reload();
-                sceneIndex = 0;
+                sceneIndex = pack.equals(FEATURE_TEST_PACK) ? Scene.DAY.ordinal() : 0;
                 transition(Phase.SCENES);
                 break;
             }
@@ -285,6 +287,26 @@ public final class M3CaptureMod implements ClientModInitializer {
                 break;
             default:
                 break;
+        }
+    }
+
+    /**
+     * The feature test pack draws one tile per feature, 16 in a row: green if it works, blue if the system can't do it.
+     */
+    private void checkFeatureTiles(Minecraft mc, File screenshot) throws IOException {
+        List<String> names = Files.readAllLines(new File(mc.gameDirectory, "shaderpacks/" + FEATURE_TEST_PACK + "/tiles.txt").toPath());
+
+        try (NativeImage image = NativeImage.read(Files.newInputStream(screenshot.toPath()))) {
+            for (int i = 0; i < names.size(); i++) {
+                int x = (int) ((i % 16 + 0.5) * image.getWidth() / 16);
+                int y = (int) ((i / 16 + 0.5) * image.getHeight() / 9);
+                int abgr = image.getPixelRGBA(x, y);
+                int red = abgr & 0xFF, green = abgr >> 8 & 0xFF, blue = abgr >> 16 & 0xFF;
+                String result = green > 200 && red < 50 ? "pass" : blue > 200 && red < 50 ? "unsupported" : "FAIL";
+
+                LOGGER.info("FEATURE {}: {}", names.get(i), result);
+                featureReports.add(String.format(Locale.ROOT, "    \"%s\": \"%s\"", names.get(i), result));
+            }
         }
     }
 
@@ -387,6 +409,12 @@ public final class M3CaptureMod implements ClientModInitializer {
         String pack = packs[packIndex].replace(".zip", "");
         String fileName = String.format(Locale.ROOT, "%s_%d_%s.png", pack, sceneIndex + 1, scene.name().toLowerCase(Locale.ROOT));
         capture(mc, fileName);
+        boolean featureTest = pack.equals(FEATURE_TEST_PACK);
+
+        if (featureTest) {
+            checkFeatureTiles(mc, new File(outputDir, fileName));
+        }
+
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
         sceneReports.add(String.format(Locale.ROOT,
                 "    {\"file\": \"%s\", \"pipeline\": \"%s\", \"sodiumTerrainPipeline\": %b, \"fps\": %d, \"glErrorsSoFar\": %d}",
@@ -400,7 +428,7 @@ public final class M3CaptureMod implements ClientModInitializer {
             mc.setScreen(null);
         }
 
-        if (++sceneIndex < Scene.values().length) {
+        if (++sceneIndex < Scene.values().length && !featureTest) {
             transition(Phase.SCENES);
         } else if (++packIndex < packs.length) {
             transition(Phase.SELECT_PACK);
@@ -684,6 +712,7 @@ public final class M3CaptureMod implements ClientModInitializer {
                         + "  \"pupilRendererEnabled\": %b,\n"
                         + "  \"glErrorCount\": %d,\n"
                         + "  \"worldSeed\": %d,\n"
+                        + "  \"features\": {\n%s\n  },\n"
                         + "  \"scenes\": [\n%s\n  ]\n"
                         + "}\n",
                 escapeJson(Version.getVersion()),
@@ -693,6 +722,7 @@ public final class M3CaptureMod implements ClientModInitializer {
                 CorneaRuntimeSettings.isPupilRendererEnabled(),
                 GlCoreContext.get().getGlErrorCount(),
                 WORLD_SEED,
+                String.join(",\n", featureReports),
                 String.join(",\n", sceneReports));
         Files.write(new File(outputDir, "report.json").toPath(), json.getBytes(StandardCharsets.UTF_8));
     }
