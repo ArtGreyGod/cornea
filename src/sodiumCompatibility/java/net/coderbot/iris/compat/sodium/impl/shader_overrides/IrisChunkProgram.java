@@ -14,6 +14,7 @@ import dev.cornea.pupil.client.render.chunk.shader.ChunkShaderFogComponent;
 import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.program.ProgramImages;
 import net.coderbot.iris.gl.program.ProgramSamplers;
+import net.coderbot.iris.gl.program.FixedFunctionUniforms;
 import net.coderbot.iris.gl.program.ProgramUniforms;
 import net.minecraft.resources.ResourceLocation;
 
@@ -35,6 +36,8 @@ public class IrisChunkProgram extends ChunkProgram {
 							@Nullable ProgramUniforms irisProgramUniforms, @Nullable ProgramSamplers irisProgramSamplers,
 							@Nullable ProgramImages irisProgramImages) {
 		super(owner, name, handle, ChunkShaderFogComponent.None::new);
+		// This program wasn't created by ProgramCreator, and its name might have belonged to another program before.
+		FixedFunctionUniforms.invalidate(handle);
 		this.uModelViewMatrix = this.getUniformLocation("iris_ModelViewMatrix");
 		this.uNormalMatrix = this.getUniformLocation("iris_NormalMatrix");
 		this.irisProgramUniforms = irisProgramUniforms;
@@ -64,6 +67,9 @@ public class IrisChunkProgram extends ChunkProgram {
 
 		uniformMatrix(uModelViewMatrix, modelViewMatrix);
 		uniformMatrix(uNormalMatrix, normalMatrix);
+
+		// Pupil issues its own draw calls, so the draw hook never runs for chunks.
+		FixedFunctionUniforms.upload(this.handle());
 	}
 
 	@Override

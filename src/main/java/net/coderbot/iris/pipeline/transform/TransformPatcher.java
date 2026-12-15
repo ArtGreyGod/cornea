@@ -174,6 +174,10 @@ public class TransformPatcher {
 
 			// the compatibility transformer does a grouped transformation
 			CompatibilityTransformer.transformGrouped(transformer, trees, parameters);
+
+			// Everything injected from here on is GLSL 4.10 core, regardless of what the pack was written in.
+			transformer.getLexer().version = Version.GLSL41;
+			CoreProfileTransformer.transform(transformer, trees, parameters);
 		});
 		transformer.setParseTokenFilter(parseTokenFilter);
 	}

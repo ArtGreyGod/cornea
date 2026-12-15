@@ -1,0 +1,207 @@
+package net.coderbot.iris.pipeline.transform;
+
+import net.coderbot.iris.gbuffer_overrides.matching.InputAvailability;
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class CoreProfileTransformerTest {
+	private static final String VERTEX = "#version 120\nvoid main() { gl_Position = ftransform(); }\n";
+	private static final String FRAGMENT = "#version 120\nvoid main() { gl_FragData[0] = vec4(1.0); }\n";
+	private static final InputAvailability ALL = new InputAvailability(true, true, true);
+
+	private static String normalize(String source) {
+		return source.replaceAll("\\s+", " ").replaceAll(" ?([(),;{}=*\\[\\]]) ?", "$1");
+	}
+
+	private static String vertex(String source) {
+		return normalize(TransformPatcher.patchAttributes(source, null, FRAGMENT, ALL).get(PatchShaderType.VERTEX));
+	}
+
+	private static String fragment(String source) {
+		return normalize(TransformPatcher.patchAttributes(VERTEX, null, source, ALL).get(PatchShaderType.FRAGMENT));
+	}
+
+	private static String compositeFragment(String source) {
+		return normalize(TransformPatcher.patchComposite(VERTEX, null, source).get(PatchShaderType.FRAGMENT));
+	}
+
+	private static void assertContains(String source, String expected) {
+		assertTrue(source.contains(expected), () -> "Expected <" + expected + "> in:\n" + source);
+	}
+
+	private static void assertLacks(String source, String unexpected) {
+		assertFalse(source.contains(unexpected), () -> "Unexpected <" + unexpected + "> in:\n" + source);
+	}
+
+	private static int count(String source, String regex) {
+		Matcher matcher = Pattern.compile(regex).matcher(source);
+		int count = 0;
+		while (matcher.find()) {
+			count++;
+		}
+		return count;
+	}
+
+	@Test
+	void upgradesVersionAndDropsCoreExtensions() {
+		String result = compositeFragment("#version 130\n#extension GL_ARB_shader_texture_lod : enable\n"
+				+ "#extension GL_ARB_shader_image_load_store : enable\nvoid main() { gl_FragColor = vec4(1.0); }");
+		assertTrue(result.startsWith("#version 410 core"), result);
+		assertLacks(result, "GL_ARB_shader_texture_lod");
+		assertContains(result, "GL_ARB_shader_image_load_store");
+	}
+
+	@Test
+	void keepsVersionsNewerThan410() {
+		assertTrue(compositeFragment("#version 430 compatibility\nvoid main() { gl_FragColor = vec4(1.0); }")
+				.startsWith("#version 430 core"));
+	}
+
+	@Test
+	void replacesVertexInputs() {
+		String result = vertex("#version 120\nattribute vec4 mc_Entity;\nvarying vec4 color;\nvarying vec3 normal;\n"
+				+ "varying vec2 uv;\nvoid main() { gl_Position = ftransform(); color = gl_Color * mc_Entity.x;"
+				+ "normal = gl_NormalMatrix * gl_Normal; uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy; }");
+		assertContains(result, "in vec4 mc_Entity;");
+		assertContains(result, "out vec4 color;");
+		assertContains(result, "layout(location=0)in vec4 iris_ffVertex;");
+		assertContains(result, "layout(location=1)in vec4 iris_ffColor;");
+		assertContains(result, "layout(location=2)in vec4 iris_ffMultiTexCoord0;");
+		assertContains(result, "layout(location=5)in vec3 iris_ffNormal;");
+		assertContains(result, "uniform mat4 iris_ffModelViewProjectionMatrix;");
+		assertContains(result, "uniform mat3 iris_ffNormalMatrix;");
+		assertLacks(result, "ftransform");
+		assertLacks(result, "attribute ");
+		assertLacks(result, "varying ");
+		assertEquals(0, count(result, "\\bgl_(?!Position)"), result);
+	}
+
+	@Test
+	void declaresVertexInputOnceWhenFtransformIsAlsoUsed() {
+		String result = vertex("#version 120\nvarying vec4 pos;\n"
+				+ "void main() { gl_Position = ftransform(); pos = gl_Vertex; }");
+		assertEquals(1, count(result, "in vec4 iris_ffVertex;"), result);
+	}
+
+	@Test
+	void replacesMatrixVariants() {
+		String result = compositeFragment("#version 120\nvoid main() { gl_FragColor = gl_ProjectionMatrixInverse"
+				+ " * gl_ModelViewMatrixTranspose * vec4(1.0); }");
+		assertContains(result, "inverse(iris_ffProjectionMatrix)");
+		assertContains(result, "transpose(iris_ffModelViewMatrix)");
+	}
+
+	@Test
+	void replacesTextureFunctions() {
+		String result = compositeFragment("#version 120\nuniform sampler2D a;\nuniform sampler2DShadow s;\n"
+				+ "void main() { gl_FragColor = texture2D(a, vec2(0.0)) + texture2DLod(a, vec2(0.0), 1.0)"
+				+ " + texture2DGradARB(a, vec2(0.0), vec2(0.0), vec2(0.0)) + shadow2D(s, vec3(0.0)).x; }");
+		assertContains(result, "texture(a,vec2(");
+		assertContains(result, "textureLod(a,");
+		assertContains(result, "textureGrad(a,");
+		assertContains(result, "vec4(texture(s,vec3(");
+		assertEquals(0, count(result, "texture2D|shadow2D\\("), result);
+	}
+
+	@Test
+	void renamesSamplersThatHideTheTextureFunction() {
+		String result = fragment("#version 120\nuniform sampler2D texture;\n"
+				+ "void main() { gl_FragData[0] = texture2D(texture, vec2(0.0)); }");
+		assertContains(result, "uniform sampler2D gtexture;");
+		assertContains(result, "texture(gtexture,");
+	}
+
+	@Test
+	void keepsUserFunctionsThatLookLikeLegacyTextureFunctions() {
+		String result = compositeFragment("#version 120\nuniform sampler2D a;\n"
+				+ "vec4 texture2DRect(sampler2D s, vec2 uv) { return texture2D(s, uv); }\n"
+				+ "void main() { gl_FragColor = texture2DRect(a, vec2(0.0)); }");
+		assertContains(result, "iris_FragData0=texture2DRect(a,");
+	}
+
+	@Test
+	void renamesIdentifiersThatBecameReserved() {
+		String result = compositeFragment("#version 120\n"
+				+ "void main() { float sample = 1.0; vec4 filter = vec4(sample); gl_FragColor = filter; }");
+		assertEquals(0, count(result, "(?<!_)\\b(sample|filter)\\b"), result);
+	}
+
+	@Test
+	void replacesFragmentOutputs() {
+		String result = compositeFragment("#version 120\n"
+				+ "void main() { gl_FragData[0] = vec4(1.0); gl_FragData[2].rgb = vec3(0.5); }");
+		assertContains(result, "layout(location=0)out vec4 iris_FragData0;");
+		assertContains(result, "layout(location=2)out vec4 iris_FragData2;");
+		assertContains(result, "iris_FragData2.rgb=");
+		assertLacks(result, "iris_FragData1");
+	}
+
+	@Test
+	void wrapsMainForTheAlphaTestSoEarlyReturnsAreCovered() {
+		String result = fragment("#version 120\n"
+				+ "void main() { gl_FragData[0] = vec4(1.0); if (gl_FragCoord.x > 1.0) return; gl_FragData[0].a = 0.5; }");
+		assertContains(result, "void irisMain(){");
+		assertContains(result, "void main(){irisMain();");
+		assertContains(result, "iris_FragData0.a;");
+		assertContains(result, "uniform float iris_ffAlphaTestRef;");
+		assertContains(result, "discard;");
+	}
+
+	@Test
+	void alphaTestUsesUserDeclaredOutputAtLocationZero() {
+		String result = fragment("#version 330 compatibility\nlayout(location = 1) out vec4 second;\n"
+				+ "layout(location = 0) out vec4 first;\nvoid main() { first = vec4(1.0); second = vec4(0.0); }");
+		assertContains(result, "first.a;");
+	}
+
+	@Test
+	void compositesHaveNoAlphaTest() {
+		assertLacks(compositeFragment(FRAGMENT), "iris_ffAlphaTest");
+	}
+
+	@Test
+	void linksBuiltinVaryingsAcrossStages() {
+		Map<PatchShaderType, String> result = TransformPatcher.patchAttributes(
+				"#version 120\nvoid main() { gl_Position = ftransform(); gl_FrontColor = gl_Color; gl_TexCoord[0] = gl_MultiTexCoord0; }",
+				null,
+				"#version 120\nuniform sampler2D tex;\nvoid main() { gl_FragData[0] = texture2D(tex, gl_TexCoord[0].st) * gl_Color * gl_FogFragCoord; }",
+				ALL);
+		String vertex = normalize(result.get(PatchShaderType.VERTEX));
+		String fragment = normalize(result.get(PatchShaderType.FRAGMENT));
+
+		assertContains(vertex, "out vec4 iris_ffFrontColor;");
+		assertContains(fragment, "in vec4 iris_ffFrontColor;");
+		assertContains(vertex, "out vec4 iris_ffTexCoord[8];");
+		assertContains(fragment, "in vec4 iris_ffTexCoord[8];");
+		// Only the fragment shader uses this one, but core GL still requires the previous stage to write it.
+		assertContains(vertex, "out float iris_ffFogFragCoord;");
+		assertContains(vertex, "iris_ffFogFragCoord=0.0");
+	}
+
+	@Test
+	void declaresTheFogStructBeforeItsUniform() {
+		String result = compositeFragment("#version 120\nvoid main() { gl_FragColor = gl_Fog.color * gl_Fog.density; }");
+		int struct = result.indexOf("struct iris_FogParameters");
+		int uniform = result.indexOf("uniform iris_FogParameters iris_ffFog;");
+		assertTrue(struct >= 0 && uniform > struct, result);
+	}
+
+	@Test
+	void sodiumTerrainKeepsItsOwnAttributes() {
+		Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
+				"#version 120\nvarying vec4 color;\nvoid main() { gl_Position = ftransform(); color = gl_Color; }",
+				null, FRAGMENT);
+		String vertex = normalize(result.get(PatchShaderType.VERTEX));
+		assertContains(vertex, "in vec3 iris_Pos;");
+		assertContains(vertex, "in vec4 iris_Color;");
+		assertLacks(vertex, "iris_ffVertex");
+		assertContains(normalize(result.get(PatchShaderType.FRAGMENT)), "iris_ffAlphaTestRef");
+	}
+}

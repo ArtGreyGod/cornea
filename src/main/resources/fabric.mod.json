@@ -3,18 +3,13 @@
   "id": "cornea",
   "version": "${version}",
   "name": "Cornea",
-  "description": "A shader mod for Minecraft compatible with existing shader packs",
+  "description": "A shader mod for Minecraft 1.16.1 compatible with existing shader packs. Based on Iris by IrisShaders.",
   "authors": [
     "coderbot",
     "IMS212",
     "Justsnoopy30",
     "FoundationGames"
   ],
-  "contact": {
-    "homepage": "https://github.com/CorneaShaders/Cornea",
-    "sources": "https://github.com/CorneaShaders/Cornea.git",
-    "issues": "https://github.com/CorneaShaders/Cornea/issues"
-  },
   "license": "LGPL-3.0-only",
   "icon": "assets/cornea/cornea-logo.png",
   "environment": "client",
@@ -43,6 +38,8 @@
     "pupil": "*"
   },
   "breaks": {
+    "iris": "*",
+    "sodium": "*",
     "cornea-explorer": "*",
     "originsenhanced": "<=1.3.2",
     "batchedentityrendering": "*",

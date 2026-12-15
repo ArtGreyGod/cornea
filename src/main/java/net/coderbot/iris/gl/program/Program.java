@@ -32,6 +32,7 @@ public final class Program extends GlResource {
 	}
 
 	public void destroyInternal() {
+		FixedFunctionUniforms.invalidate(getGlId());
 		GlStateManager.glDeleteProgram(getGlId());
 	}
 
