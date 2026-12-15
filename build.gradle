@@ -257,6 +257,7 @@ tasks.register('runM3ProductionCapture', net.fabricmc.loom.task.prod.ClientProdu
     jvmArgs.addAll(
             "-Dcornea.m3OutputDir=${file('build/m3-production')}",
             "-Dcornea.m3Packs=${providers.gradleProperty('m3Packs').getOrElse('MakeUp-UltraFast-9.3h.zip,BSL_v10.1.3.zip,off')}",
+            "-Dcornea.colorSpace=${providers.gradleProperty('colorSpace').getOrElse('SRGB')}",
             "-Dcornea.m3TestSettings=${providers.gradleProperty('m3TestSettings').getOrElse('false')}",
             '-Dcornea.glErrorCheck=true')
     def zulu8Java = new File(System.getProperty('user.home'), 'Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home/bin/java')

@@ -6,6 +6,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.cornea.glcore.gl.GlCoreContext;
 import dev.cornea.pupil.client.gui.options.control.ControlElement;
 import dev.cornea.pupil.client.util.Dim2i;
+import dev.cornea.pupil.client.gui.SodiumGameOptionPages;
+import dev.cornea.pupil.client.gui.SodiumOptionsGUI;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.colorspace.ColorSpace;
 import net.coderbot.iris.gui.option.IrisVideoSettings;
@@ -279,6 +281,15 @@ public final class M3CaptureMod implements ClientModInitializer {
                 break;
             case 260:
                 clickApply(mc);
+                break;
+            case 264: {
+                SodiumOptionsGUI screen = new SodiumOptionsGUI(null);
+                mc.setScreen(screen);
+                screen.setPage(SodiumGameOptionPages.quality());
+                break;
+            }
+            case 270:
+                capture(mc, "settings_6_quality.png");
                 break;
             case 280:
                 logWindow(mc, "final");
