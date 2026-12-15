@@ -1,10 +1,10 @@
 package net.coderbot.iris.compat.sodium.mixin.vertex_format;
 
-import me.jellysquid.mods.sodium.client.gl.attribute.GlVertexAttributeBinding;
-import me.jellysquid.mods.sodium.client.gl.attribute.GlVertexFormat;
-import me.jellysquid.mods.sodium.client.gl.buffer.VertexData;
-import me.jellysquid.mods.sodium.client.render.chunk.backends.oneshot.ChunkOneshotGraphicsState;
-import me.jellysquid.mods.sodium.client.render.chunk.format.ChunkMeshAttribute;
+import dev.cornea.pupil.client.gl.attribute.GlVertexAttributeBinding;
+import dev.cornea.pupil.client.gl.attribute.GlVertexFormat;
+import dev.cornea.pupil.client.gl.buffer.VertexData;
+import dev.cornea.pupil.client.render.chunk.backends.oneshot.ChunkOneshotGraphicsState;
+import dev.cornea.pupil.client.render.chunk.format.ChunkMeshAttribute;
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
 import net.coderbot.iris.compat.sodium.impl.IrisChunkShaderBindingPoints;
 import net.coderbot.iris.compat.sodium.impl.vertex_format.IrisChunkMeshAttributes;
@@ -21,9 +21,9 @@ public abstract class MixinChunkOneshotGraphicsState {
 
 	@ModifyArg(method = "upload", remap = false,
 			at = @At(value = "INVOKE",
-					target = "me/jellysquid/mods/sodium/client/gl/device/CommandList.uploadData (" +
-								"Lme/jellysquid/mods/sodium/client/gl/buffer/GlMutableBuffer;" +
-								"Lme/jellysquid/mods/sodium/client/gl/buffer/VertexData;" +
+					target = "dev/cornea/pupil/client/gl/device/CommandList.uploadData (" +
+								"Ldev/cornea/pupil/client/gl/buffer/GlMutableBuffer;" +
+								"Ldev/cornea/pupil/client/gl/buffer/VertexData;" +
 							")V",
 					remap = false))
 	@SuppressWarnings("unchecked")
@@ -35,9 +35,9 @@ public abstract class MixinChunkOneshotGraphicsState {
 
 	@ModifyArg(method = "upload", remap = false,
 			at = @At(value = "INVOKE",
-					target = "me/jellysquid/mods/sodium/client/gl/tessellation/TessellationBinding.<init> (" +
-								"Lme/jellysquid/mods/sodium/client/gl/buffer/GlBuffer;" +
-								"[Lme/jellysquid/mods/sodium/client/gl/attribute/GlVertexAttributeBinding;" +
+					target = "dev/cornea/pupil/client/gl/tessellation/TessellationBinding.<init> (" +
+								"Ldev/cornea/pupil/client/gl/buffer/GlBuffer;" +
+								"[Ldev/cornea/pupil/client/gl/attribute/GlVertexAttributeBinding;" +
 								"Z" +
 							")V",
 					remap = false,
@@ -51,7 +51,9 @@ public abstract class MixinChunkOneshotGraphicsState {
 				new GlVertexAttributeBinding(IrisChunkShaderBindingPoints.TANGENT,
 						vertexFormat.getAttribute(IrisChunkMeshAttributes.TANGENT)),
 				new GlVertexAttributeBinding(IrisChunkShaderBindingPoints.NORMAL,
-						vertexFormat.getAttribute(IrisChunkMeshAttributes.NORMAL))
+						vertexFormat.getAttribute(IrisChunkMeshAttributes.NORMAL)),
+				new GlVertexAttributeBinding(IrisChunkShaderBindingPoints.MID_BLOCK,
+						vertexFormat.getAttribute(IrisChunkMeshAttributes.MID_BLOCK))
 		) : base;
 	}
 }

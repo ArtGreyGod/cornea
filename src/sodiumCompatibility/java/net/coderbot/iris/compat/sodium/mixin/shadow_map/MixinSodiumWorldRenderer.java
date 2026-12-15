@@ -1,8 +1,8 @@
 package net.coderbot.iris.compat.sodium.mixin.shadow_map;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer;
-import me.jellysquid.mods.sodium.client.render.chunk.ChunkRenderManager;
+import dev.cornea.pupil.client.render.SodiumWorldRenderer;
+import dev.cornea.pupil.client.render.chunk.ChunkRenderManager;
 import net.coderbot.iris.compat.sodium.impl.shadow_map.SwappableChunkRenderManager;
 import net.coderbot.iris.pipeline.ShadowRenderer;
 import net.coderbot.iris.shadows.ShadowRenderingState;
@@ -92,7 +92,7 @@ public class MixinSodiumWorldRenderer {
 
 	@Inject(method = "scheduleTerrainUpdate()V", remap = false,
 			at = @At(value = "INVOKE",
-					target = "me/jellysquid/mods/sodium/client/render/chunk/ChunkRenderManager.markDirty ()V",
+					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderManager.markDirty ()V",
 					remap = false))
 	private void iris$ensureStateSwappedBeforeMarkDirty(CallbackInfo ci) {
 		iris$ensureStateSwapped();
@@ -102,7 +102,7 @@ public class MixinSodiumWorldRenderer {
 	//       because it's relatively solid and is in between those two calls.
 	@Inject(method = "updateChunks", remap = false,
 			at = @At(value = "FIELD",
-					 target = "me/jellysquid/mods/sodium/client/render/SodiumWorldRenderer.lastCameraX : D",
+					 target = "dev/cornea/pupil/client/render/SodiumWorldRenderer.lastCameraX : D",
 					 ordinal = 0,
 					 remap = false))
 	private void iris$ensureStateSwappedInUpdateChunks(Camera camera, Frustum frustum, boolean hasForcedFrustum,
@@ -112,7 +112,7 @@ public class MixinSodiumWorldRenderer {
 
 	@Redirect(method = "updateChunks", remap = false,
 			at = @At(value = "FIELD",
-					target = "me/jellysquid/mods/sodium/client/render/SodiumWorldRenderer.lastCameraX : D",
+					target = "dev/cornea/pupil/client/render/SodiumWorldRenderer.lastCameraX : D",
 					ordinal = 0,
 					remap = false))
 	private double iris$forceChunkGraphRebuildInShadowPass(SodiumWorldRenderer worldRenderer) {

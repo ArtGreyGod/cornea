@@ -36,7 +36,8 @@ public class IrisExclusiveUniforms {
 			if (Minecraft.getInstance().level != null) {
 				return StreamSupport.stream(Minecraft.getInstance().level.entitiesForRendering().spliterator(), false).filter(bolt -> bolt instanceof LightningBolt).findAny().map(bolt -> {
 					Vector3d unshiftedCameraPosition = CameraUniforms.getUnshiftedCameraPosition();
-					Vec3 vec3 = bolt.getPosition(Minecraft.getInstance().getDeltaFrameTime());
+					float delta = Minecraft.getInstance().getDeltaFrameTime();
+					Vec3 vec3 = new Vec3(bolt.getX(delta), bolt.getY(delta), bolt.getZ(delta));
 					return new Vector4f((float) (vec3.x - unshiftedCameraPosition.x), (float) (vec3.y - unshiftedCameraPosition.y), (float) (vec3.z - unshiftedCameraPosition.z), 1);
 				}).orElse(zero);
 			} else {
@@ -93,12 +94,7 @@ public class IrisExclusiveUniforms {
 
 	private static boolean isFirstPersonCamera() {
 		// If camera type is not explicitly third-person, assume it's first-person.
-		switch (Minecraft.getInstance().options.getCameraType()) {
-			case THIRD_PERSON_BACK:
-			case THIRD_PERSON_FRONT:
-				return false;
-			default: return true;
-		}
+		return Minecraft.getInstance().options.thirdPersonView == 0;
 	}
 
 	private static boolean isSpectator() {

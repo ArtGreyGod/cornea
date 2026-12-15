@@ -1,13 +1,13 @@
 package net.coderbot.iris.compat.sodium.mixin.block_id;
 
-import me.jellysquid.mods.sodium.client.render.chunk.compile.ChunkBuildBuffers;
-import me.jellysquid.mods.sodium.client.render.chunk.compile.ChunkBuildResult;
-import me.jellysquid.mods.sodium.client.render.chunk.data.ChunkRenderBounds;
-import me.jellysquid.mods.sodium.client.render.chunk.data.ChunkRenderData;
-import me.jellysquid.mods.sodium.client.render.chunk.tasks.ChunkRenderRebuildTask;
-import me.jellysquid.mods.sodium.client.render.pipeline.context.ChunkRenderCacheLocal;
-import me.jellysquid.mods.sodium.client.util.task.CancellationSource;
-import me.jellysquid.mods.sodium.client.world.WorldSlice;
+import dev.cornea.pupil.client.render.chunk.compile.ChunkBuildBuffers;
+import dev.cornea.pupil.client.render.chunk.compile.ChunkBuildResult;
+import dev.cornea.pupil.client.render.chunk.data.ChunkRenderBounds;
+import dev.cornea.pupil.client.render.chunk.data.ChunkRenderData;
+import dev.cornea.pupil.client.render.chunk.tasks.ChunkRenderRebuildTask;
+import dev.cornea.pupil.client.render.pipeline.context.ChunkRenderCacheLocal;
+import dev.cornea.pupil.client.util.task.CancellationSource;
+import dev.cornea.pupil.client.world.WorldSlice;
 import net.coderbot.iris.compat.sodium.impl.block_context.ChunkBuildBuffersExt;
 import net.coderbot.iris.vertices.ExtendedDataHelper;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;

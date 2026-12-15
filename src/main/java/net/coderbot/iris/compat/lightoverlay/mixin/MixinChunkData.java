@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Pseudo
 @Mixin(targets = "me/shedaniel/lightoverlay/common/fabric/ChunkData")
 public class MixinChunkData {
-	@Redirect(method = "renderList", at = @At(value = "INVOKE", target = "org/lwjgl/opengl/GL11.glCallList (I)V"))
+	@Redirect(method = "renderList", at = @At(value = "INVOKE", target = "org/lwjgl/opengl/GL11.glCallList (I)V", remap = false), remap = false)
 	private void renderList(int listId) {
 		Iris.getPipelineManager().getPipeline().ifPresent(WorldRenderingPipeline::syncProgram);
 	}

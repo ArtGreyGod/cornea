@@ -172,7 +172,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
 
-		int depthTextureId = mainTarget.getDepthTextureId();
+		int depthTextureId = mainTarget.depthBufferId;
 		int internalFormat = TextureInfoCache.INSTANCE.getInfo(depthTextureId).getInternalFormat();
 		DepthBufferFormat depthBufferFormat = DepthBufferFormat.fromGlEnumOrDefault(internalFormat);
 
@@ -915,7 +915,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		Blaze3dRenderTargetExt mainExt = (Blaze3dRenderTargetExt) main;
 
-		int depthTextureId = main.getDepthTextureId();
+		int depthTextureId = main.depthBufferId;
 		int internalFormat = TextureInfoCache.INSTANCE.getInfo(depthTextureId).getInternalFormat();
 		DepthBufferFormat depthBufferFormat = DepthBufferFormat.fromGlEnumOrDefault(internalFormat);
 
@@ -1086,7 +1086,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		if (shadowRenderer != null) {
 			shadowRenderer.addDebugText(messages);
 		} else {
-			messages.add("[Iris] Shadow Maps: not used by shader pack");
+			messages.add("[Cornea] Shadow Maps: not used by shader pack");
 		}
 	}
 

@@ -1,6 +1,6 @@
 package net.coderbot.iris.compat.sodium.mixin.shader_overrides;
 
-import me.jellysquid.mods.sodium.client.render.chunk.shader.ChunkProgram;
+import dev.cornea.pupil.client.render.chunk.shader.ChunkProgram;
 import net.coderbot.iris.gl.IrisRenderSystem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

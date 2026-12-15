@@ -1,13 +1,13 @@
 package net.coderbot.iris.compat.sodium.impl.vertex_format.terrain_xhfp;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import me.jellysquid.mods.sodium.client.gl.attribute.GlVertexAttributeFormat;
-import me.jellysquid.mods.sodium.client.gl.attribute.GlVertexFormat;
-import me.jellysquid.mods.sodium.client.model.vertex.buffer.VertexBufferView;
-import me.jellysquid.mods.sodium.client.model.vertex.type.BlittableVertexType;
-import me.jellysquid.mods.sodium.client.model.vertex.type.ChunkVertexType;
-import me.jellysquid.mods.sodium.client.render.chunk.format.ChunkMeshAttribute;
-import me.jellysquid.mods.sodium.client.render.chunk.format.ModelVertexSink;
+import dev.cornea.pupil.client.gl.attribute.GlVertexAttributeFormat;
+import dev.cornea.pupil.client.gl.attribute.GlVertexFormat;
+import dev.cornea.pupil.client.model.vertex.buffer.VertexBufferView;
+import dev.cornea.pupil.client.model.vertex.type.BlittableVertexType;
+import dev.cornea.pupil.client.model.vertex.type.ChunkVertexType;
+import dev.cornea.pupil.client.render.chunk.format.ChunkMeshAttribute;
+import dev.cornea.pupil.client.render.chunk.format.ModelVertexSink;
 import net.coderbot.iris.compat.sodium.impl.vertex_format.IrisChunkMeshAttributes;
 import net.coderbot.iris.compat.sodium.impl.vertex_format.IrisGlVertexAttributeFormat;
 

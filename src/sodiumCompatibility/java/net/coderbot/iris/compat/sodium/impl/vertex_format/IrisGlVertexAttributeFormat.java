@@ -1,6 +1,6 @@
 package net.coderbot.iris.compat.sodium.impl.vertex_format;
 
-import me.jellysquid.mods.sodium.client.gl.attribute.GlVertexAttributeFormat;
+import dev.cornea.pupil.client.gl.attribute.GlVertexAttributeFormat;
 import net.coderbot.iris.compat.sodium.mixin.vertex_format.GlVertexAttributeFormatAccessor;
 import org.lwjgl.opengl.GL20C;
 

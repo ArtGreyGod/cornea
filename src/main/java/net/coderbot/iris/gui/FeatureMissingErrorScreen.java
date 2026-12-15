@@ -2,36 +2,40 @@ package net.coderbot.iris.gui;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.MultiLineLabel;
-import net.minecraft.client.gui.screens.ErrorScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 
+import java.util.List;
+
 public class FeatureMissingErrorScreen extends Screen {
 	private final Screen parent;
-	private MultiLineLabel message;
-	private final FormattedText messageTemp;
+	private final FormattedText message;
+	private List<FormattedText> wrappedMessage;
 
 	public FeatureMissingErrorScreen(Screen parent, Component title, Component message) {
 		super(title);
 		this.parent = parent;
-		this.messageTemp = message;
+		this.message = message;
 	}
 
 	@Override
 	protected void init() {
 		super.init();
-		this.message = MultiLineLabel.create(this.font, messageTemp, this.width - 50);
+		this.wrappedMessage = this.font.split(message, this.width - 50);
 		this.addButton(new Button(this.width / 2 - 100, 140, 200, 20, CommonComponents.GUI_BACK, arg -> this.minecraft.setScreen(parent)));
 	}
 
 	@Override
 	public void render(PoseStack poseStack, int mouseX, int mouseY, float delta) {
 		this.renderBackground(poseStack);
-		ErrorScreen.drawCenteredString(poseStack, this.font, this.title, this.width / 2, 90, 0xFFFFFF);
-		message.renderCentered(poseStack, this.width / 2, 110, 9, 0xFFFFFF);
+		this.font.drawShadow(poseStack, this.title, this.width / 2 - this.font.width(this.title) / 2, 90, 0xFFFFFF);
+		int y = 110;
+		for (FormattedText line : wrappedMessage) {
+			this.font.drawShadow(poseStack, line, this.width / 2 - this.font.width(line) / 2, y, 0xFFFFFF);
+			y += 9;
+		}
 		super.render(poseStack, mouseX, mouseY, delta);
 	}
 }

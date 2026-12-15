@@ -1,6 +1,6 @@
 #version VERSIONPLACEHOLDER
 
-// This will be removed by Iris if the system does not support GL3.
+// This will be removed by Cornea if the system does not support GL3.
 #define IS_GL3
 
 uniform sampler2D depth;

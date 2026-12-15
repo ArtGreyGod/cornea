@@ -1,10 +1,10 @@
 package net.coderbot.iris.compat.sodium.mixin.vertex_format;
 
-import me.jellysquid.mods.sodium.client.gl.attribute.GlVertexAttributeBinding;
-import me.jellysquid.mods.sodium.client.model.vertex.type.ChunkVertexType;
-import me.jellysquid.mods.sodium.client.render.chunk.backends.multidraw.MultidrawChunkRenderBackend;
-import me.jellysquid.mods.sodium.client.render.chunk.backends.multidraw.MultidrawGraphicsState;
-import me.jellysquid.mods.sodium.client.render.chunk.shader.ChunkRenderShaderBackend;
+import dev.cornea.pupil.client.gl.attribute.GlVertexAttributeBinding;
+import dev.cornea.pupil.client.model.vertex.type.ChunkVertexType;
+import dev.cornea.pupil.client.render.chunk.backends.multidraw.MultidrawChunkRenderBackend;
+import dev.cornea.pupil.client.render.chunk.backends.multidraw.MultidrawGraphicsState;
+import dev.cornea.pupil.client.render.chunk.shader.ChunkRenderShaderBackend;
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
 import net.coderbot.iris.compat.sodium.impl.IrisChunkShaderBindingPoints;
 import net.coderbot.iris.compat.sodium.impl.vertex_format.IrisChunkMeshAttributes;
@@ -22,9 +22,9 @@ public abstract class MixinMultidrawChunkRenderBackend extends ChunkRenderShader
 
 	@ModifyArg(method = "createRegionTessellation", remap = false,
 			at = @At(value = "INVOKE",
-					target = "me/jellysquid/mods/sodium/client/gl/tessellation/TessellationBinding.<init> (" +
-								"Lme/jellysquid/mods/sodium/client/gl/buffer/GlBuffer;" +
-								"[Lme/jellysquid/mods/sodium/client/gl/attribute/GlVertexAttributeBinding;" +
+					target = "dev/cornea/pupil/client/gl/tessellation/TessellationBinding.<init> (" +
+								"Ldev/cornea/pupil/client/gl/buffer/GlBuffer;" +
+								"[Ldev/cornea/pupil/client/gl/attribute/GlVertexAttributeBinding;" +
 								"Z" +
 							")V",
 					remap = false,

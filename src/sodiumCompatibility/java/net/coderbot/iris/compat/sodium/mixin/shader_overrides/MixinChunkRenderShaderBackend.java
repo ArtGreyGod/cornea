@@ -2,15 +2,15 @@ package net.coderbot.iris.compat.sodium.mixin.shader_overrides;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import me.jellysquid.mods.sodium.client.gl.device.RenderDevice;
-import me.jellysquid.mods.sodium.client.gl.shader.GlShader;
-import me.jellysquid.mods.sodium.client.gl.shader.ShaderConstants;
-import me.jellysquid.mods.sodium.client.gl.shader.ShaderLoader;
-import me.jellysquid.mods.sodium.client.gl.shader.ShaderType;
-import me.jellysquid.mods.sodium.client.model.vertex.type.ChunkVertexType;
-import me.jellysquid.mods.sodium.client.render.chunk.passes.BlockRenderPass;
-import me.jellysquid.mods.sodium.client.render.chunk.shader.ChunkProgram;
-import me.jellysquid.mods.sodium.client.render.chunk.shader.ChunkRenderShaderBackend;
+import dev.cornea.pupil.client.gl.device.RenderDevice;
+import dev.cornea.pupil.client.gl.shader.GlShader;
+import dev.cornea.pupil.client.gl.shader.ShaderConstants;
+import dev.cornea.pupil.client.gl.shader.ShaderLoader;
+import dev.cornea.pupil.client.gl.shader.ShaderType;
+import dev.cornea.pupil.client.model.vertex.type.ChunkVertexType;
+import dev.cornea.pupil.client.render.chunk.passes.BlockRenderPass;
+import dev.cornea.pupil.client.render.chunk.shader.ChunkProgram;
+import dev.cornea.pupil.client.render.chunk.shader.ChunkRenderShaderBackend;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.compat.sodium.impl.shader_overrides.ChunkRenderBackendExt;
 import net.coderbot.iris.compat.sodium.impl.shader_overrides.IrisChunkProgramOverrides;
@@ -60,7 +60,7 @@ public class MixinChunkRenderShaderBackend implements ChunkRenderBackendExt {
 		throw new AssertionError();
 	}
 
-	@Shadow
+	@Shadow(remap = false)
 	@Final
 	protected ChunkVertexType vertexType;
 
@@ -69,7 +69,7 @@ public class MixinChunkRenderShaderBackend implements ChunkRenderBackendExt {
 		irisChunkProgramOverrides = new IrisChunkProgramOverrides();
 	}
 
-	@Redirect(method = "createShader", at = @At(value = "INVOKE", target = "Lme/jellysquid/mods/sodium/client/gl/shader/ShaderLoader;loadShader(Lme/jellysquid/mods/sodium/client/gl/device/RenderDevice;Lme/jellysquid/mods/sodium/client/gl/shader/ShaderType;Lnet/minecraft/resources/ResourceLocation;Ljava/util/List;)Lme/jellysquid/mods/sodium/client/gl/shader/GlShader;", ordinal = 0))
+	@Redirect(method = "createShader", at = @At(value = "INVOKE", target = "Ldev/cornea/pupil/client/gl/shader/ShaderLoader;loadShader(Ldev/cornea/pupil/client/gl/device/RenderDevice;Ldev/cornea/pupil/client/gl/shader/ShaderType;Lnet/minecraft/resources/ResourceLocation;Ljava/util/List;)Ldev/cornea/pupil/client/gl/shader/GlShader;", ordinal = 0))
 	private GlShader iris$redirectOriginalShader(RenderDevice device, ShaderType type, ResourceLocation name, List<String> constants) {
 		if (this.vertexType == IrisModelVertexFormats.MODEL_VERTEX_XHFP) {
 			String shader = getShaderSource(getShaderPath(name));
@@ -155,8 +155,8 @@ public class MixinChunkRenderShaderBackend implements ChunkRenderBackendExt {
 
 	@Inject(method = "begin",
 			at = @At(value = "FIELD",
-					target = "me/jellysquid/mods/sodium/client/render/chunk/shader/ChunkRenderShaderBackend.activeProgram" +
-								": Lme/jellysquid/mods/sodium/client/render/chunk/shader/ChunkProgram;",
+					target = "dev/cornea/pupil/client/render/chunk/shader/ChunkRenderShaderBackend.activeProgram" +
+								": Ldev/cornea/pupil/client/render/chunk/shader/ChunkProgram;",
 					args = "opcode=PUTFIELD",
 					remap = false,
 					shift = At.Shift.AFTER))

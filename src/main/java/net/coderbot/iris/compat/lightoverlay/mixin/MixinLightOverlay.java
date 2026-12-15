@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "me/shedaniel/lightoverlay/common/fabric/LightOverlay")
 public class MixinLightOverlay {
-	@Inject(method = "lambda$register$2()V", at = @At(value = "INVOKE", target = "org/lwjgl/opengl/GL11.glBegin (I)V"))
+	@Inject(method = "lambda$register$2()V", at = @At(value = "INVOKE", target = "org/lwjgl/opengl/GL11.glBegin (I)V", remap = false), remap = false)
 	private static void iris$onGlBegin(CallbackInfo ci) {
 		Iris.getPipelineManager().getPipeline().ifPresent(WorldRenderingPipeline::syncProgram);
 	}

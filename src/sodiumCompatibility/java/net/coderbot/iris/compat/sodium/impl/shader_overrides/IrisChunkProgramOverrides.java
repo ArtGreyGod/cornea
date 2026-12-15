@@ -1,13 +1,13 @@
 package net.coderbot.iris.compat.sodium.impl.shader_overrides;
 
-import me.jellysquid.mods.sodium.client.gl.device.RenderDevice;
-import me.jellysquid.mods.sodium.client.gl.shader.GlProgram;
-import me.jellysquid.mods.sodium.client.gl.shader.GlShader;
-import me.jellysquid.mods.sodium.client.gl.shader.ShaderConstants;
-import me.jellysquid.mods.sodium.client.gl.shader.ShaderType;
-import me.jellysquid.mods.sodium.client.render.chunk.passes.BlockRenderPass;
-import me.jellysquid.mods.sodium.client.render.chunk.shader.ChunkProgram;
-import me.jellysquid.mods.sodium.client.render.chunk.shader.ChunkShaderBindingPoints;
+import dev.cornea.pupil.client.gl.device.RenderDevice;
+import dev.cornea.pupil.client.gl.shader.GlProgram;
+import dev.cornea.pupil.client.gl.shader.GlShader;
+import dev.cornea.pupil.client.gl.shader.ShaderConstants;
+import dev.cornea.pupil.client.gl.shader.ShaderType;
+import dev.cornea.pupil.client.render.chunk.passes.BlockRenderPass;
+import dev.cornea.pupil.client.render.chunk.shader.ChunkProgram;
+import dev.cornea.pupil.client.render.chunk.shader.ChunkShaderBindingPoints;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.compat.sodium.impl.IrisChunkShaderBindingPoints;
 import net.coderbot.iris.gl.program.ProgramImages;
@@ -49,7 +49,7 @@ public class IrisChunkProgramOverrides {
 			return null;
 		}
 
-		return new GlShader(device, ShaderType.VERTEX, new ResourceLocation("iris",
+		return new GlShader(device, ShaderType.VERTEX, new ResourceLocation("cornea",
 			"sodium-terrain-" + pass.toString().toLowerCase(Locale.ROOT) + ".vsh"), source, EMPTY_CONSTANTS);
 	}
 
@@ -72,7 +72,7 @@ public class IrisChunkProgramOverrides {
 			return null;
 		}
 
-		return new GlShader(device, IrisShaderTypes.GEOMETRY, new ResourceLocation("iris",
+		return new GlShader(device, IrisShaderTypes.GEOMETRY, new ResourceLocation("cornea",
 			"sodium-terrain-" + pass.toString().toLowerCase(Locale.ROOT) + ".gsh"), source, EMPTY_CONSTANTS);
 	}
 
@@ -95,7 +95,7 @@ public class IrisChunkProgramOverrides {
 			return null;
 		}
 
-		return new GlShader(device, ShaderType.FRAGMENT, new ResourceLocation("iris",
+		return new GlShader(device, ShaderType.FRAGMENT, new ResourceLocation("cornea",
 			"sodium-terrain-" + pass.toString().toLowerCase(Locale.ROOT) + ".fsh"), source, EMPTY_CONSTANTS);
 	}
 
@@ -123,7 +123,7 @@ public class IrisChunkProgramOverrides {
 		}
 
 		try {
-			GlProgram.Builder builder = GlProgram.builder(new ResourceLocation("sodium", "chunk_shader_for_"
+			GlProgram.Builder builder = GlProgram.builder(new ResourceLocation("pupil", "chunk_shader_for_"
 					+ pass.getName()));
 
 			if (geomShader != null) {

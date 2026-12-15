@@ -1,10 +1,10 @@
 package net.coderbot.iris.compat.sodium.impl.vertex_format.entity_xhfp;
 
-import me.jellysquid.mods.sodium.client.model.vertex.buffer.VertexBufferView;
-import me.jellysquid.mods.sodium.client.model.vertex.buffer.VertexBufferWriterUnsafe;
-import me.jellysquid.mods.sodium.client.model.vertex.formats.glyph.GlyphVertexSink;
-import me.jellysquid.mods.sodium.client.model.vertex.formats.quad.QuadVertexSink;
-import me.jellysquid.mods.sodium.client.util.Norm3b;
+import dev.cornea.pupil.client.model.vertex.buffer.VertexBufferView;
+import dev.cornea.pupil.client.model.vertex.buffer.VertexBufferWriterUnsafe;
+import dev.cornea.pupil.client.model.vertex.formats.glyph.GlyphVertexSink;
+import dev.cornea.pupil.client.model.vertex.formats.quad.QuadVertexSink;
+import dev.cornea.pupil.client.util.Norm3b;
 import net.coderbot.iris.vendored.joml.Vector3f;
 import net.coderbot.iris.vertices.IrisVertexFormats;
 import net.coderbot.iris.vertices.NormalHelper;

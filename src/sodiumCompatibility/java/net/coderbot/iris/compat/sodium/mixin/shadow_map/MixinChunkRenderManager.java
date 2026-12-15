@@ -3,14 +3,14 @@ package net.coderbot.iris.compat.sodium.mixin.shadow_map;
 import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer;
-import me.jellysquid.mods.sodium.client.render.chunk.ChunkRenderBackend;
-import me.jellysquid.mods.sodium.client.render.chunk.ChunkRenderContainer;
-import me.jellysquid.mods.sodium.client.render.chunk.ChunkRenderManager;
-import me.jellysquid.mods.sodium.client.render.chunk.cull.ChunkFaceFlags;
-import me.jellysquid.mods.sodium.client.render.chunk.lists.ChunkRenderList;
-import me.jellysquid.mods.sodium.client.render.chunk.passes.BlockRenderPass;
-import me.jellysquid.mods.sodium.client.render.chunk.passes.BlockRenderPassManager;
+import dev.cornea.pupil.client.render.SodiumWorldRenderer;
+import dev.cornea.pupil.client.render.chunk.ChunkRenderBackend;
+import dev.cornea.pupil.client.render.chunk.ChunkRenderContainer;
+import dev.cornea.pupil.client.render.chunk.ChunkRenderManager;
+import dev.cornea.pupil.client.render.chunk.cull.ChunkFaceFlags;
+import dev.cornea.pupil.client.render.chunk.lists.ChunkRenderList;
+import dev.cornea.pupil.client.render.chunk.passes.BlockRenderPass;
+import dev.cornea.pupil.client.render.chunk.passes.BlockRenderPassManager;
 import net.coderbot.iris.compat.sodium.impl.shadow_map.SwappableChunkRenderManager;
 import net.coderbot.iris.shadows.ShadowRenderingState;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -119,7 +119,7 @@ public class MixinChunkRenderManager implements SwappableChunkRenderManager {
 
 	@Redirect(method = "addChunk", remap = false,
 			at = @At(value = "INVOKE",
-					target = "me/jellysquid/mods/sodium/client/render/chunk/ChunkRenderContainer.canRebuild ()Z",
+					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderContainer.canRebuild ()Z",
 					remap = false))
 	private boolean iris$noRebuildEnqueueingInShadowPass(ChunkRenderContainer<?> render) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
@@ -140,7 +140,7 @@ public class MixinChunkRenderManager implements SwappableChunkRenderManager {
 
 	@Redirect(method = "reset()V", remap = false,
 			at = @At(value = "FIELD",
-					target = "me/jellysquid/mods/sodium/client/render/chunk/ChunkRenderManager.rebuildQueue :" +
+					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderManager.rebuildQueue :" +
 								 "Lit/unimi/dsi/fastutil/objects/ObjectArrayFIFOQueue;",
 					remap = false))
 	private ObjectArrayFIFOQueue<?> iris$noQueueClearingInShadowPass$rebuildQueue(ChunkRenderManager<?> manager) {
@@ -153,7 +153,7 @@ public class MixinChunkRenderManager implements SwappableChunkRenderManager {
 
 	@Redirect(method = "reset()V", remap = false,
 			at = @At(value = "FIELD",
-					target = "me/jellysquid/mods/sodium/client/render/chunk/ChunkRenderManager.importantRebuildQueue :" +
+					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderManager.importantRebuildQueue :" +
 								 "Lit/unimi/dsi/fastutil/objects/ObjectArrayFIFOQueue;",
 					remap = false))
 	private ObjectArrayFIFOQueue<?> iris$noQueueClearingInShadowPass$importantRebuildQueue(ChunkRenderManager<?> manager) {

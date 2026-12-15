@@ -14,14 +14,13 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ImageButton;
-import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.network.chat.FormattedText;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -63,7 +62,7 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 
 	private @Nullable AbstractElementWidget<?> hoveredElement = null;
 	private Optional<Component> hoveredElementCommentTitle = Optional.empty();
-	private List<FormattedCharSequence> hoveredElementCommentBody = new ArrayList<>();
+	private List<FormattedText> hoveredElementCommentBody = new ArrayList<>();
 	private int hoveredElementCommentTimer = 0;
 
 	private boolean optionMenuOpen = false;
@@ -71,7 +70,6 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	private boolean dropChanges = false;
 	private static String development = "Development Environment";
 	private MutableComponent developmentComponent;
-	private MutableComponent updateComponent;
 
 	private boolean guiHidden = false;
 	private float guiButtonHoverTimer = 0.0f;
@@ -89,11 +87,6 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		}
 
 		this.irisTextComponent = new TextComponent(irisName).withStyle(ChatFormatting.GRAY);
-
-		if (Iris.getUpdateChecker().getUpdateMessage().isPresent()) {
-			this.updateComponent = new TextComponent("New update available!").withStyle(ChatFormatting.GREEN).withStyle(ChatFormatting.UNDERLINE);
-			irisTextComponent.append(new TextComponent(" (outdated)").withStyle(ChatFormatting.RED));
-		}
 
 		refreshForChangedPack();
 	}
@@ -158,9 +151,6 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		if (this.developmentComponent != null) {
 			this.font.drawShadow(poseStack, developmentComponent, 2, this.height - 10, 0xFFFFFF);
 			this.font.drawShadow(poseStack, irisTextComponent, 2, this.height - 20, 0xFFFFFF);
-		} else if (this.updateComponent != null) {
-			this.font.drawShadow(poseStack, updateComponent, 2, this.height - 10, 0xFFFFFF);
-			this.font.drawShadow(poseStack, irisTextComponent, 2, this.height - 20, 0xFFFFFF);
 		} else {
 			this.font.drawShadow(poseStack, irisTextComponent, 2, this.height - 10, 0xFFFFFF);
 		}
@@ -168,15 +158,6 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 
 	@Override
 	public boolean mouseClicked(double d, double e, int i) {
-		int widthValue = this.font.width("New update available!");
-		if (this.updateComponent != null && d < widthValue && e > (this.height - 10) && e < this.height) {
-			this.minecraft.setScreen(new ConfirmLinkScreen(bl -> {
-				if (bl) {
-					Iris.getUpdateChecker().getUpdateLink().ifPresent(Util.getPlatform()::openUri);
-				}
-				this.minecraft.setScreen(this);
-			}, Iris.getUpdateChecker().getUpdateLink().orElse(""), true));
-		}
 		return super.mouseClicked(d, e, i);
 	}
 
@@ -202,13 +183,6 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		} else {
 			optionMenuOpen = false;
 			this.shaderOptionList = null;
-		}
-
-		if (inWorld) {
-			this.shaderPackList.setRenderBackground(false);
-			if (shaderOptionList != null) {
-				this.shaderOptionList.setRenderBackground(false);
-			}
 		}
 
 		this.buttons.clear();
@@ -275,12 +249,6 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 				button -> {
 					this.guiHidden = !this.guiHidden;
 					this.init();
-				},
-				(button, poseStack, i, j) -> {
-					this.guiButtonHoverTimer += this.minecraft.getDeltaFrameTime();
-					if (this.guiButtonHoverTimer >= 10.0f) {
-						TOP_LAYER_RENDER_QUEUE.add(() -> this.renderTooltip(poseStack, showOrHide, i, j));
-					}
 				},
 				showOrHide
 			));

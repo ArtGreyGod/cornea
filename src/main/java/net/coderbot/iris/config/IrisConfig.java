@@ -16,7 +16,7 @@ import java.util.Properties;
  */
 public class IrisConfig {
 	private static final String COMMENT =
-		"This file stores configuration options for Iris, such as the currently active shaderpack";
+		"This file stores configuration options for Cornea, such as the currently active shaderpack";
 
 	/**
 	 * The path to the current shaderpack. Null if the internal shaderpack is being used.
@@ -37,6 +37,7 @@ public class IrisConfig {
 	 * If the update notification should be disabled or not.
 	 */
 	private boolean disableUpdateMessage;
+	private boolean usePupilRenderer;
 
 	private final Path propertiesPath;
 
@@ -45,6 +46,7 @@ public class IrisConfig {
 		enableShaders = true;
 		enableDebugOptions = false;
 		disableUpdateMessage = false;
+		usePupilRenderer = true;
 		this.propertiesPath = propertiesPath;
 	}
 
@@ -137,6 +139,7 @@ public class IrisConfig {
 		enableShaders = !"false".equals(properties.getProperty("enableShaders"));
 		enableDebugOptions = "true".equals(properties.getProperty("enableDebugOptions"));
 		disableUpdateMessage = "true".equals(properties.getProperty("disableUpdateMessage"));
+		usePupilRenderer = !"false".equalsIgnoreCase(properties.getProperty("usePupilRenderer", "true").trim());
 		try {
 			IrisVideoSettings.shadowDistance = Integer.parseInt(properties.getProperty("maxShadowRenderDistance", "32"));
 		} catch (NumberFormatException e) {
@@ -163,6 +166,7 @@ public class IrisConfig {
 		properties.setProperty("enableShaders", enableShaders ? "true" : "false");
 		properties.setProperty("enableDebugOptions", enableDebugOptions ? "true" : "false");
 		properties.setProperty("disableUpdateMessage", disableUpdateMessage ? "true" : "false");
+		properties.setProperty("usePupilRenderer", usePupilRenderer ? "true" : "false");
 		properties.setProperty("maxShadowRenderDistance", String.valueOf(IrisVideoSettings.shadowDistance));
 		// NB: This uses ISO-8859-1 with unicode escapes as the encoding
 		try (OutputStream os = Files.newOutputStream(propertiesPath)) {

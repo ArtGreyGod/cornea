@@ -1,11 +1,11 @@
 package net.coderbot.iris.compat.sodium.mixin.block_id;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import me.jellysquid.mods.sodium.client.model.vertex.VertexSink;
-import me.jellysquid.mods.sodium.client.model.vertex.buffer.VertexBufferView;
-import me.jellysquid.mods.sodium.client.model.vertex.type.ChunkVertexType;
-import me.jellysquid.mods.sodium.client.render.chunk.compile.ChunkBuildBuffers;
-import me.jellysquid.mods.sodium.client.render.chunk.passes.BlockRenderPassManager;
+import dev.cornea.pupil.client.model.vertex.VertexSink;
+import dev.cornea.pupil.client.model.vertex.buffer.VertexBufferView;
+import dev.cornea.pupil.client.model.vertex.type.ChunkVertexType;
+import dev.cornea.pupil.client.render.chunk.compile.ChunkBuildBuffers;
+import dev.cornea.pupil.client.render.chunk.passes.BlockRenderPassManager;
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
 import net.coderbot.iris.compat.sodium.impl.block_context.BlockContextHolder;
 import net.coderbot.iris.compat.sodium.impl.block_context.ChunkBuildBuffersExt;
@@ -39,10 +39,10 @@ public class MixinChunkBuildBuffers implements ChunkBuildBuffersExt {
 	}
 
 	@Redirect(method = "init", remap = false, at = @At(value = "INVOKE",
-			target = "me/jellysquid/mods/sodium/client/model/vertex/type/ChunkVertexType.createBufferWriter(" +
-						"Lme/jellysquid/mods/sodium/client/model/vertex/buffer/VertexBufferView;" +
+			target = "dev/cornea/pupil/client/model/vertex/type/ChunkVertexType.createBufferWriter(" +
+						"Ldev/cornea/pupil/client/model/vertex/buffer/VertexBufferView;" +
 						"Z" +
-					")Lme/jellysquid/mods/sodium/client/model/vertex/VertexSink;", remap = false))
+					")Ldev/cornea/pupil/client/model/vertex/VertexSink;", remap = false))
 	private VertexSink iris$redirectWriterCreation(ChunkVertexType vertexType,
 												   VertexBufferView buffer, boolean direct) {
 		VertexSink sink = vertexType.createBufferWriter(buffer, direct);

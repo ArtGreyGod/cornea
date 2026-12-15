@@ -1,0 +1,21 @@
+{
+  "cornea.shaders.reloaded": "Shaders herladen!",
+  "cornea.keybind.reload": "Herlaad Shaders",
+  "cornea.shaders.reloaded.failure": "Shaders herladen is mislukt! Reden: %s",
+  "options.cornea.apply": "Toepassen",
+  "options.cornea.refresh": "Verversen",
+  "options.cornea.openShaderPackFolder": "Open de Shader Pack map...",
+  "options.cornea.refreshShaderPacks": "Ververs Shader Pack",
+  "options.cornea.shaderPackSelection": "Shader Packs...",
+  "options.cornea.shaderPackSelection.title": "Shader Packs",
+  "options.cornea.shaderPackSelection.addedPack": "Shader Pack \"%s\" toegevoegd",
+  "options.cornea.shaderPackSelection.addedPacks": "%s Shader Packs toegevoegd",
+  "options.cornea.shaderPackSelection.failedAdd": "Bestanden zijn geen geldige Shader Packs",
+  "options.cornea.shaderPackSelection.failedAddSingle": "\"%s\" is geen geldige Shader Pack",
+  "options.cornea.shaderPackSelection.copyError": "Kon Shader Pack \"%s\" niet toevoegen",
+  "options.cornea.shaderPackSelection.copyErrorAlreadyExists": "\"%s\" staat al in uw Shader Packs map!",
+  "options.cornea.shaders.disabled": "Shaders: Uitgeschakeld",
+  "options.cornea.shaders.enabled": "Shaders: Ingeschakeld",
+  "pack.cornea.select.title": "Selecteren",
+  "pack.cornea.list.label": "+ Voeg Shader Packs toe door te slepen en neer te zetten"
+}

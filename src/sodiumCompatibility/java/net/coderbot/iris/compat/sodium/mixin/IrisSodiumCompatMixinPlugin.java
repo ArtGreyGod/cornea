@@ -1,6 +1,6 @@
 package net.coderbot.iris.compat.sodium.mixin;
 
-import net.coderbot.iris.compat.sodium.SodiumVersionCheck;
+import net.coderbot.iris.config.CorneaRuntimeSettings;
 import net.fabricmc.loader.api.FabricLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
@@ -19,15 +19,12 @@ public class IrisSodiumCompatMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public void onLoad(String mixinPackage) {
-		validSodiumVersion = FabricLoader.getInstance().getModContainer("sodium").map(sodium -> {
-			String version = sodium.getMetadata().getVersion().getFriendlyString();
-
-			return SodiumVersionCheck.isAllowedVersion(version);
-		}).orElse(false);
+		validSodiumVersion = CorneaRuntimeSettings.isPupilRendererEnabled()
+				&& FabricLoader.getInstance().isModLoaded("pupil");
 
 		if (!validSodiumVersion) {
 			// We can't use Iris' logger here due to classloading issues.
-			System.err.println("[Iris] Invalid/missing version of Sodium detected, disabling compatibility mixins!");
+			System.err.println("[Cornea] Pupil is disabled or missing, disabling compatibility mixins!");
 		}
 	}
 

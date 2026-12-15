@@ -1,8 +1,8 @@
 package net.coderbot.iris.compat.sodium.mixin.separate_ao;
 
-import me.jellysquid.mods.sodium.client.render.chunk.compile.buffers.ChunkModelBuffers;
-import me.jellysquid.mods.sodium.client.render.pipeline.FluidRenderer;
-import me.jellysquid.mods.sodium.client.util.color.ColorABGR;
+import dev.cornea.pupil.client.render.chunk.compile.buffers.ChunkModelBuffers;
+import dev.cornea.pupil.client.render.pipeline.FluidRenderer;
+import dev.cornea.pupil.client.util.color.ColorABGR;
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
@@ -29,7 +29,7 @@ public class MixinFluidRenderer {
 	}
 
 	@Redirect(method = "calculateQuadColors", remap = false,
-			at = @At(value = "INVOKE", target = "me/jellysquid/mods/sodium/client/util/color/ColorABGR.mul (IF)I", remap = false))
+			at = @At(value = "INVOKE", target = "dev/cornea/pupil/client/util/color/ColorABGR.mul (IF)I", remap = false))
 	private int iris$applySeparateAo(int color, float ao) {
 		if (useSeparateAo) {
 			color &= 0x00FFFFFF;

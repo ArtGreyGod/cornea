@@ -1,8 +1,8 @@
 package net.coderbot.iris.compat.sodium.mixin.options;
 
 import com.google.common.collect.ImmutableList;
-import me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI;
-import me.jellysquid.mods.sodium.client.gui.options.OptionPage;
+import dev.cornea.pupil.client.gui.SodiumOptionsGUI;
+import dev.cornea.pupil.client.gui.options.OptionPage;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

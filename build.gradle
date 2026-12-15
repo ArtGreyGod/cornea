@@ -10,8 +10,29 @@ base {
     archivesName = project.archives_base_name
 }
 
+loom {
+    accessWidenerPath = file('src/main/resources/cornea.accesswidener')
+}
+
+sourceSets {
+    headers {
+        java.srcDir 'src/headers/java'
+        compileClasspath += sourceSets.main.compileClasspath
+    }
+    main {
+        java.srcDirs = ['src/main/java', 'src/vendored/java', 'src/sodiumCompatibility/java']
+        resources.srcDirs = ['src/main/resources', 'src/sodiumCompatibility/resources', 'src/vendored/resources']
+        compileClasspath += sourceSets.headers.output
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn tasks.named('headersClasses')
+}
+
 repositories {
     mavenLocal()
+    mavenCentral()
 }
 
 def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
@@ -43,6 +64,18 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+    implementation 'org.anarres:jcpp:1.4.14'
+    include 'org.anarres:jcpp:1.4.14'
+    implementation 'io.github.douira:glsl-transformer:1.0.1'
+    include 'io.github.douira:glsl-transformer:1.0.1'
+    implementation 'org.antlr:antlr4-runtime:4.10.1'
+    include 'org.antlr:antlr4-runtime:4.10.1'
+    implementation 'org.slf4j:slf4j-api:1.7.12'
+    include 'org.slf4j:slf4j-api:1.7.12'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.9.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.9.2'
 
     modImplementation(fabricApi.module("fabric-key-binding-api-v1", project.fabric_api_version)) {
         exclude group: 'net.fabricmc', module: 'fabric-loader'
@@ -107,6 +140,7 @@ if (isMacArm64) {
 
 tasks.withType(JavaExec).configureEach { task ->
     if (task.name.startsWith('runClient')) {
+        task.systemProperty('cornea.disablePupil', System.getProperty('cornea.disablePupil', 'false'))
         def overrideJava = providers.gradleProperty('cornea.runJava').orNull
         def zulu8Java = new File(System.getProperty('user.home'), 'Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home/bin/java')
         if (overrideJava) {
@@ -141,7 +175,14 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
-    it.options.release = 8
+    def jdk8Compiler = javaToolchains.compilerFor {
+        languageVersion = JavaLanguageVersion.of(8)
+    }
+    javaCompiler.set(jdk8Compiler)
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
 }
 
 java {
@@ -153,6 +194,9 @@ java {
 jar {
     def archivesBase = project.archives_base_name
     inputs.property "archivesName", archivesBase
+    exclude 'net/fabricmc/fabric/api/client/event/lifecycle/v1/**'
+    exclude 'com/terraformersmc/modmenu/**'
+    exclude 'io/github/prospector/modmenu/**'
     from(["LICENSE", "COPYING", "NOTICE"]) {
         rename { "${it}_${archivesBase}" }
     }

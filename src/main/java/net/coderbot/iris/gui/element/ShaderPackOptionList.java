@@ -162,7 +162,7 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 			Font font = Minecraft.getInstance().font;
 
 			// Draw header text
-			drawCenteredString(poseStack, font, text, x + (int)(entryWidth * 0.5), y + 5, 0xFFFFFF);
+			font.drawShadow(poseStack, text, x + (int) (entryWidth * 0.5) - font.width(text) / 2, y + 5, 0xFFFFFF);
 
 			GuiUtil.bindIrisWidgetsTexture();
 

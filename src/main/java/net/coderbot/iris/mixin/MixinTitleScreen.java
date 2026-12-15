@@ -39,6 +39,10 @@ public class MixinTitleScreen extends Screen {
 		}
 
 		iris$hasFirstInit = true;
+		if (!net.coderbot.iris.config.CorneaRuntimeSettings.isPupilRendererEnabled()) {
+			Iris.onLoadingComplete();
+			return;
+		}
 
 		String reason;
 

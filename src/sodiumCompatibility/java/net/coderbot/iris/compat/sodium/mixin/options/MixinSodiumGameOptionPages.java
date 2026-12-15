@@ -1,10 +1,10 @@
 package net.coderbot.iris.compat.sodium.mixin.options;
 
 import com.mojang.blaze3d.platform.GlStateManager;
-import me.jellysquid.mods.sodium.client.gui.SodiumGameOptionPages;
-import me.jellysquid.mods.sodium.client.gui.options.Option;
-import me.jellysquid.mods.sodium.client.gui.options.OptionGroup;
-import me.jellysquid.mods.sodium.client.gui.options.storage.MinecraftOptionsStorage;
+import dev.cornea.pupil.client.gui.SodiumGameOptionPages;
+import dev.cornea.pupil.client.gui.options.Option;
+import dev.cornea.pupil.client.gui.options.OptionGroup;
+import dev.cornea.pupil.client.gui.options.storage.MinecraftOptionsStorage;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.compat.sodium.impl.options.IrisSodiumOptions;
 import org.spongepowered.asm.mixin.Final;
@@ -30,9 +30,9 @@ public class MixinSodiumGameOptionPages {
 					to = @At(value = "CONSTANT", args = "stringValue=Brightness")
 			),
 			at = @At(value = "INVOKE", remap = false,
-					target = "me/jellysquid/mods/sodium/client/gui/options/OptionGroup$Builder.add (" +
-							"Lme/jellysquid/mods/sodium/client/gui/options/Option;" +
-							")Lme/jellysquid/mods/sodium/client/gui/options/OptionGroup$Builder;"),
+					target = "dev/cornea/pupil/client/gui/options/OptionGroup$Builder.add (" +
+							"Ldev/cornea/pupil/client/gui/options/Option;" +
+							")Ldev/cornea/pupil/client/gui/options/OptionGroup$Builder;"),
 			allow = 1)
 	private static OptionGroup.Builder iris$addMaxShadowDistanceOption(OptionGroup.Builder builder,
 																	   Option<?> candidate) {
@@ -48,9 +48,9 @@ public class MixinSodiumGameOptionPages {
 					to = @At(value = "CONSTANT", args = "stringValue=Clouds Quality")
 			),
 			at = @At(value = "INVOKE", remap = false,
-					target = "me/jellysquid/mods/sodium/client/gui/options/OptionGroup$Builder.add (" +
-								"Lme/jellysquid/mods/sodium/client/gui/options/Option;" +
-							")Lme/jellysquid/mods/sodium/client/gui/options/OptionGroup$Builder;"),
+					target = "dev/cornea/pupil/client/gui/options/OptionGroup$Builder.add (" +
+								"Ldev/cornea/pupil/client/gui/options/Option;" +
+							")Ldev/cornea/pupil/client/gui/options/OptionGroup$Builder;"),
 			allow = 1)
 	private static Option<?> iris$replaceGraphicsQualityButton(Option<?> candidate) {
 		if (!Iris.getIrisConfig().areShadersEnabled() && GlStateManager.supportsFramebufferBlit()) {
