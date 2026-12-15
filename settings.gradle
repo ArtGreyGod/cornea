@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'cornea'
+
+if (!providers.gradleProperty("disableComposite").isPresent()) {
+    if (file("../cornea-glcore").isDirectory()) {
+        includeBuild("../cornea-glcore")
+    }
+    if (file("../pupil").isDirectory()) {
+        includeBuild("../pupil")
+    }
+}

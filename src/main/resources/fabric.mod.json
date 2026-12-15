@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "cornea",
+  "version": "${version}",
+  "name": "Cornea",
+  "description": "Shader mod for Minecraft 1.16.1 on Fabric, based on Iris by IrisShaders.",
+  "authors": [
+    "IrisShaders (upstream Iris)",
+    "Cornea Contributors"
+  ],
+  "license": "LGPL-3.0-only",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.cornea.CorneaMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.16.1",
+    "java": ">=8",
+    "cornea-glcore": "*",
+    "pupil": "*"
+  }
+}
