@@ -4,6 +4,8 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlUtil;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.cornea.glcore.gl.GlCoreContext;
+import dev.cornea.pupil.client.gui.options.control.ControlElement;
+import dev.cornea.pupil.client.util.Dim2i;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.config.CorneaRuntimeSettings;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
@@ -12,6 +14,9 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
@@ -33,6 +38,7 @@ import net.minecraft.world.level.levelgen.WorldGenSettings;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.Version;
+import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
 import java.io.IOException;
@@ -52,7 +58,7 @@ public final class M3CaptureMod implements ClientModInitializer {
     private static final long WORLD_SEED = 424242L;
 
     private enum Phase {
-        WAIT_TITLE_SCREEN, CREATE_WORLD, WAIT_WORLD_JOIN, BUILD_STATIONS, WAIT_BUILD_SETTLE, SELECT_PACK, SCENES, FINISH, DONE
+        WAIT_TITLE_SCREEN, CREATE_WORLD, WAIT_WORLD_JOIN, BUILD_STATIONS, WAIT_BUILD_SETTLE, SETTINGS, SELECT_PACK, SCENES, FINISH, DONE
     }
 
     private enum Scene {
@@ -175,8 +181,12 @@ public final class M3CaptureMod implements ClientModInitializer {
                 }
                 snapClientLook(mc, 180.0f, 8.0f);
                 if (waitUntilChunksReady(mc, 50, 120)) {
-                    transition(Phase.SELECT_PACK);
+                    transition(Boolean.getBoolean("cornea.m3TestSettings") ? Phase.SETTINGS : Phase.SELECT_PACK);
                 }
+                break;
+            }
+            case SETTINGS: {
+                tickSettings(mc);
                 break;
             }
             case SELECT_PACK: {
@@ -205,6 +215,116 @@ public final class M3CaptureMod implements ClientModInitializer {
             case DONE:
             default:
                 break;
+        }
+    }
+
+    /**
+     * Opens Pupil's settings the way a player does, then changes the resolution with real clicks.
+     */
+    private void tickSettings(Minecraft mc) throws IOException {
+        switch (++waitTicks) {
+            case 1:
+                mc.setScreen(new OptionsScreen(null, mc.options));
+                break;
+            case 10:
+                capture(mc, "settings_1_options.png");
+                clickButton(mc, "Video Settings...");
+                break;
+            case 20:
+                logWindow(mc, "before");
+                capture(mc, "settings_2_pupil.png");
+                // Two steps forward, one back, to cover both directions
+                clickResolution(mc, 0.9);
+                clickResolution(mc, 0.9);
+                clickResolution(mc, 0.1);
+                break;
+            case 30:
+                capture(mc, "settings_3_changed.png");
+                clickApply(mc);
+                break;
+            case 50:
+                logWindow(mc, "after apply");
+                capture(mc, "settings_4_applied.png");
+                clickResolution(mc, 0.1);
+                break;
+            case 60:
+                clickApply(mc);
+                break;
+            case 80:
+                logWindow(mc, "after default");
+                mc.getWindow().toggleFullScreen();
+                break;
+            case 130:
+                logWindow(mc, "fullscreen default");
+                mc.setScreen(new OptionsScreen(null, mc.options));
+                clickButton(mc, "Video Settings...");
+                clickResolution(mc, 0.9);
+                break;
+            case 140:
+                clickApply(mc);
+                break;
+            case 190:
+                logWindow(mc, "fullscreen smallest");
+                capture(mc, "settings_5_fullscreen.png");
+                mc.getWindow().toggleFullScreen();
+                break;
+            case 250:
+                logWindow(mc, "windowed again");
+                clickResolution(mc, 0.1);
+                break;
+            case 260:
+                clickApply(mc);
+                break;
+            case 280:
+                logWindow(mc, "final");
+                mc.setScreen(null);
+                GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+                break;
+            case 300:
+                transition(Phase.SELECT_PACK);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void logWindow(Minecraft mc, String step) {
+        LOGGER.info("SETTINGS {}: window={}x{} framebuffer={}x{} fullscreen={} override={}x{} mode={}", step,
+                mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight(), mc.getWindow().getWidth(), mc.getWindow().getHeight(),
+                mc.getWindow().isFullscreen(), mc.options.overrideWidth, mc.options.overrideHeight,
+                mc.getWindow().getPreferredFullscreenVideoMode());
+    }
+
+    private static void clickButton(Minecraft mc, String label) {
+        for (GuiEventListener child : mc.screen.children()) {
+            if (child instanceof AbstractWidget && ((AbstractWidget) child).getMessage().getString().equals(label)) {
+                AbstractWidget widget = (AbstractWidget) child;
+                click(mc, widget.x + widget.getWidth() / 2, widget.y + widget.getHeight() / 2);
+                return;
+            }
+        }
+        throw new IllegalStateException("No button called " + label + " on " + mc.screen);
+    }
+
+    private static void clickApply(Minecraft mc) {
+        // Only clickable from the frame after a change
+        click(mc, mc.screen.width - 142 + 30, mc.screen.height - 16);
+    }
+
+    private static void clickResolution(Minecraft mc, double position) {
+        for (GuiEventListener child : mc.screen.children()) {
+            if (child instanceof ControlElement && ((ControlElement<?>) child).getOption().getName().equals("Resolution")) {
+                Dim2i dim = ((ControlElement<?>) child).getDimensions();
+                click(mc, (int) (dim.getLimitX() - 96 + 90 * position), dim.getCenterY());
+                return;
+            }
+        }
+        throw new IllegalStateException("No resolution option on " + mc.screen);
+    }
+
+    private static void click(Minecraft mc, int x, int y) {
+        if (!mc.screen.mouseClicked(x, y, 0)) {
+            throw new IllegalStateException("Nothing to click at " + x + ", " + y + " on " + mc.screen);
         }
     }
 
