@@ -54,12 +54,17 @@ public final class ComputeProgram extends GlResource {
 		return cachedWorkGroups;
 	}
 
-	public void dispatch(float width, float height) {
+	public void use() {
 		ProgramManager.glUseProgram(getGlId());
 		uniforms.update();
 		samplers.update();
 		images.update();
+	}
 
+	/**
+	 * The program must be active, see {@link #use()}.
+	 */
+	public void dispatch(float width, float height) {
 		if (!Iris.getPipelineManager().getPipeline().map(WorldRenderingPipeline::allowConcurrentCompute).orElse(false)) {
 			IrisRenderSystem.memoryBarrier(40);
 		}

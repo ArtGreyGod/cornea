@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public class MixinChunkRenderManager {
 	@Redirect(method = "setup", remap = false,
 			at = @At(value = "FIELD",
-					target = "dev/cornea/pupil/client/gui/SodiumGameOptions$AdvancedSettings.useFogOcclusion : Z",
+					target = "dev/cornea/pupil/client/gui/SodiumGameOptions$AdvancedSettings.useFogOcclusion:Z",
 					remap = false))
 	private boolean iris$disableFogOcclusion(SodiumGameOptions.AdvancedSettings settings) {
 		if (Iris.getCurrentPack().isPresent()) {

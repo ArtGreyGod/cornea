@@ -31,7 +31,7 @@ public class MixinBlockEntityRenderDispatcher {
 	// NOTE: This is the last location that we can inject at, because the MultiBufferSource variable gets
 	// captured by the lambda shortly afterwards, and therefore our ModifyVariable call becomes ineffective!
 	@ModifyVariable(method = "render", at = @At(value = "INVOKE",
-		target = "net/minecraft/world/level/block/entity/BlockEntityType.isValid (Lnet/minecraft/world/level/block/Block;)Z"),
+		target = "net/minecraft/world/level/block/entity/BlockEntityType.isValid(Lnet/minecraft/world/level/block/Block;)Z"),
 		allow = 1, require = 1)
 	private MultiBufferSource iris$wrapBufferSource(MultiBufferSource bufferSource, BlockEntity blockEntity) {
 		if (!(bufferSource instanceof Groupable)) {

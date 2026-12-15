@@ -119,7 +119,7 @@ public class MixinChunkRenderManager implements SwappableChunkRenderManager {
 
 	@Redirect(method = "addChunk", remap = false,
 			at = @At(value = "INVOKE",
-					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderContainer.canRebuild ()Z",
+					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderContainer.canRebuild()Z",
 					remap = false))
 	private boolean iris$noRebuildEnqueueingInShadowPass(ChunkRenderContainer<?> render) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
@@ -140,7 +140,7 @@ public class MixinChunkRenderManager implements SwappableChunkRenderManager {
 
 	@Redirect(method = "reset()V", remap = false,
 			at = @At(value = "FIELD",
-					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderManager.rebuildQueue :" +
+					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderManager.rebuildQueue:" +
 								 "Lit/unimi/dsi/fastutil/objects/ObjectArrayFIFOQueue;",
 					remap = false))
 	private ObjectArrayFIFOQueue<?> iris$noQueueClearingInShadowPass$rebuildQueue(ChunkRenderManager<?> manager) {
@@ -153,7 +153,7 @@ public class MixinChunkRenderManager implements SwappableChunkRenderManager {
 
 	@Redirect(method = "reset()V", remap = false,
 			at = @At(value = "FIELD",
-					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderManager.importantRebuildQueue :" +
+					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderManager.importantRebuildQueue:" +
 								 "Lit/unimi/dsi/fastutil/objects/ObjectArrayFIFOQueue;",
 					remap = false))
 	private ObjectArrayFIFOQueue<?> iris$noQueueClearingInShadowPass$importantRebuildQueue(ChunkRenderManager<?> manager) {

@@ -46,8 +46,8 @@ public class MixinGui {
 		Font font = Minecraft.getInstance().font;
 
 		List<String> warningLines = new ArrayList<>();
-		warningLines.add("[" + Iris.MODNAME + "] Sodium isn't installed; you will have poor performance.");
-		warningLines.add("[" + Iris.MODNAME + "] Install Sodium if you want to run benchmarks or get higher FPS!");
+		warningLines.add("[" + Iris.MODNAME + "] Pupil is turned off; you will have poor performance.");
+		warningLines.add("[" + Iris.MODNAME + "] Set usePupilRenderer=true in config/cornea.properties to get higher FPS!");
 
 		for (int i = 0; i < warningLines.size(); ++i) {
 			String string = warningLines.get(i);

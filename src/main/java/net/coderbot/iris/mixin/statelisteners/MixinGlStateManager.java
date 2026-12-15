@@ -23,14 +23,14 @@ public class MixinGlStateManager {
 		}
 	}
 
-	@Inject(method = "_fogMode(I)V", at = @At(value = "FIELD", target = "com/mojang/blaze3d/platform/GlStateManager$FogState.mode : I", shift = At.Shift.AFTER))
+	@Inject(method = "_fogMode(I)V", at = @At(value = "FIELD", target = "com/mojang/blaze3d/platform/GlStateManager$FogState.mode:I", shift = At.Shift.AFTER))
 	private static void iris$onFogMode(int mode, CallbackInfo ci) {
 		if (fogModeListener != null) {
 			fogModeListener.run();
 		}
 	}
 
-	@Inject(method = "_fogDensity(F)V", at = @At(value = "FIELD", target = "com/mojang/blaze3d/platform/GlStateManager$FogState.density : F", shift = At.Shift.AFTER))
+	@Inject(method = "_fogDensity(F)V", at = @At(value = "FIELD", target = "com/mojang/blaze3d/platform/GlStateManager$FogState.density:F", shift = At.Shift.AFTER))
 	private static void iris$onFogDensity(float density, CallbackInfo ci) {
 		if (fogDensityListener != null) {
 			fogDensityListener.run();

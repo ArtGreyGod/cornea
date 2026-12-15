@@ -52,7 +52,7 @@ public class MixinPreventRebuildNearInShadowPass {
 	@Group(name = "iris_MixinPreventRebuildNearInShadowPass", min = 1, max = 1)
 	@Inject(method = "setupRender",
 			at = @At(value = "INVOKE",
-					target = "dev/cornea/pupil/client/gl/device/RenderDevice.enterManagedCode ()V",
+					target = "dev/cornea/pupil/client/gl/device/RenderDevice.enterManagedCode()V",
 					remap = false),
 			require = 0)
 	private void iris$cannotInject(Camera camera, Frustum frustum, boolean hasForcedFrustum, int frame,

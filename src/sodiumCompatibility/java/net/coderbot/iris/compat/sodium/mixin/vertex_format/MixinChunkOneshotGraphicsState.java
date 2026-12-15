@@ -21,7 +21,7 @@ public abstract class MixinChunkOneshotGraphicsState {
 
 	@ModifyArg(method = "upload", remap = false,
 			at = @At(value = "INVOKE",
-					target = "dev/cornea/pupil/client/gl/device/CommandList.uploadData (" +
+					target = "dev/cornea/pupil/client/gl/device/CommandList.uploadData(" +
 								"Ldev/cornea/pupil/client/gl/buffer/GlMutableBuffer;" +
 								"Ldev/cornea/pupil/client/gl/buffer/VertexData;" +
 							")V",
@@ -35,7 +35,7 @@ public abstract class MixinChunkOneshotGraphicsState {
 
 	@ModifyArg(method = "upload", remap = false,
 			at = @At(value = "INVOKE",
-					target = "dev/cornea/pupil/client/gl/tessellation/TessellationBinding.<init> (" +
+					target = "dev/cornea/pupil/client/gl/tessellation/TessellationBinding.<init>(" +
 								"Ldev/cornea/pupil/client/gl/buffer/GlBuffer;" +
 								"[Ldev/cornea/pupil/client/gl/attribute/GlVertexAttributeBinding;" +
 								"Z" +

@@ -32,7 +32,7 @@ public class MixinBlockRenderer {
 
 	@Redirect(method = "renderQuad", remap = false,
 			at = @At(value = "INVOKE",
-					target = "dev/cornea/pupil/client/util/color/ColorABGR.mul (IF)I",
+					target = "dev/cornea/pupil/client/util/color/ColorABGR.mul(IF)I",
 					remap = false))
 	private int iris$applySeparateAo(int color, float ao) {
 		if (useSeparateAo) {

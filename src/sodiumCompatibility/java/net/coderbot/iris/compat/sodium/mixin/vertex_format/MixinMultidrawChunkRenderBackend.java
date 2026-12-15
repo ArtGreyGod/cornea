@@ -22,7 +22,7 @@ public abstract class MixinMultidrawChunkRenderBackend extends ChunkRenderShader
 
 	@ModifyArg(method = "createRegionTessellation", remap = false,
 			at = @At(value = "INVOKE",
-					target = "dev/cornea/pupil/client/gl/tessellation/TessellationBinding.<init> (" +
+					target = "dev/cornea/pupil/client/gl/tessellation/TessellationBinding.<init>(" +
 								"Ldev/cornea/pupil/client/gl/buffer/GlBuffer;" +
 								"[Ldev/cornea/pupil/client/gl/attribute/GlVertexAttributeBinding;" +
 								"Z" +

@@ -66,8 +66,8 @@ public abstract class MixinDebugScreenOverlay {
 		List<String> messages = cir.getReturnValue();
 
 		if (!Iris.isSodiumInstalled() && Iris.getCurrentPack().isPresent()) {
-			messages.add(1, ChatFormatting.YELLOW + "[" + Iris.MODNAME + "] Sodium isn't installed; you will have poor performance.");
-			messages.add(2, ChatFormatting.YELLOW + "[" + Iris.MODNAME + "] Install Sodium if you want to run benchmarks or get higher FPS!");
+			messages.add(1, ChatFormatting.YELLOW + "[" + Iris.MODNAME + "] Pupil is turned off; you will have poor performance.");
+			messages.add(2, ChatFormatting.YELLOW + "[" + Iris.MODNAME + "] Set usePupilRenderer=true in config/cornea.properties to get higher FPS!");
 		}
 
 		Iris.getPipelineManager().getPipeline().ifPresent(pipeline -> pipeline.addDebugText(messages));
