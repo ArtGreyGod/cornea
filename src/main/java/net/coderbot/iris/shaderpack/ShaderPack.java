@@ -80,6 +80,7 @@ public class ShaderPack {
 	private final String profileInfo;
 	private final List<ImageInformation> irisCustomImages;
 	private final Set<FeatureFlags> activeFeatures;
+	private final List<String> unsupportedFeatures;
 
 	public ShaderPack(Path root, Iterable<StringPair> environmentDefines) throws IOException, IllegalStateException {
 		this(root, Collections.emptyMap(), environmentDefines);
@@ -157,7 +158,12 @@ public class ShaderPack {
 		List<FeatureFlags> invalidFlagList = shaderProperties.getRequiredFeatureFlags().stream().filter(FeatureFlags::isInvalid).map(FeatureFlags::getValue).collect(Collectors.toList());
 		List<String> invalidFeatureFlags = invalidFlagList.stream().map(FeatureFlags::getHumanReadableName).collect(Collectors.toList());
 
-		if (!invalidFeatureFlags.isEmpty()) {
+		this.unsupportedFeatures = invalidFeatureFlags;
+
+		// Packs may ask for a feature, but only use it if it's there. For example, Solas switches its voxelization off on
+		// macOS. So if the GPU lacks something, try the pack anyway. If it really needs the feature, it will fail to
+		// compile, which turns shaders off, too.
+		if (invalidFlagList.stream().anyMatch(flag -> !flag.isImplemented())) {
 			if (Minecraft.getInstance().screen instanceof ShaderPackScreen) {
 				MutableComponent component = new TranslatableComponent("iris.unsupported.pack.description", FeatureFlags.getInvalidStatus(invalidFlagList), invalidFeatureFlags.stream()
 					.collect(Collectors.joining(", ", ": ", ".")));
@@ -489,6 +495,13 @@ public class ShaderPack {
 
 	public OptionMenuContainer getMenuContainer() {
 		return menuContainer;
+	}
+
+	/**
+	 * @return the names of the features that the pack says it requires, but that aren't available
+	 */
+	public List<String> getUnsupportedFeatures() {
+		return unsupportedFeatures;
 	}
 
     public boolean hasFeature(FeatureFlags feature) {
