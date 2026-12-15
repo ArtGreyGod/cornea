@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MixinBufferSource {
 	@Redirect(method = "getBuffer(Lnet/minecraft/client/renderer/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;",
 		at = @At(value = "INVOKE",
-			target = "com/mojang/blaze3d/vertex/BufferBuilder.begin (ILcom/mojang/blaze3d/vertex/VertexFormat;)V"))
+			target = "com/mojang/blaze3d/vertex/BufferBuilder.begin(ILcom/mojang/blaze3d/vertex/VertexFormat;)V"))
 	private void iris$redirectBegin(BufferBuilder bufferBuilder, int drawMode, VertexFormat vertexFormat) {
 		if (iris$notRenderingLevel()) {
 			((ExtendingBufferBuilder) bufferBuilder).iris$beginWithoutExtending(drawMode, vertexFormat);
@@ -31,7 +31,7 @@ public class MixinBufferSource {
 
 	@Inject(method = "endBatch(Lnet/minecraft/client/renderer/RenderType;)V",
 		at = @At(value = "INVOKE",
-			target = "net/minecraft/client/renderer/RenderType.end (Lcom/mojang/blaze3d/vertex/BufferBuilder;III)V"))
+			target = "net/minecraft/client/renderer/RenderType.end(Lcom/mojang/blaze3d/vertex/BufferBuilder;III)V"))
 	private void iris$beforeFlushBuffer(RenderType renderType, CallbackInfo ci) {
 		if (iris$notRenderingLevel()) {
 			ImmediateState.renderWithExtendedVertexFormat = false;
@@ -40,7 +40,7 @@ public class MixinBufferSource {
 
 	@Inject(method = "endBatch(Lnet/minecraft/client/renderer/RenderType;)V",
 		at = @At(value = "INVOKE",
-			target = "net/minecraft/client/renderer/RenderType.end (Lcom/mojang/blaze3d/vertex/BufferBuilder;III)V",
+			target = "net/minecraft/client/renderer/RenderType.end(Lcom/mojang/blaze3d/vertex/BufferBuilder;III)V",
 			shift = At.Shift.AFTER))
 	private void iris$afterFlushBuffer(RenderType renderType, CallbackInfo ci) {
 		if (iris$notRenderingLevel()) {

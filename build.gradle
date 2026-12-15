@@ -139,6 +139,13 @@ dependencies {
     include "dev.cornea:cornea-glcore:${project.cornea_glcore_version}"
     include "dev.cornea:pupil:${project.pupil_version}"
 
+    productionRuntimeMods(fabricApi.module("fabric-api-base", project.fabric_api_version)) {
+        transitive = false
+    }
+    productionRuntimeMods(fabricApi.module("fabric-lifecycle-events-v1", project.fabric_api_version)) {
+        transitive = false
+    }
+
     if (isMacArm64) {
         [
             'lwjgl',
@@ -195,6 +202,57 @@ tasks.withType(JavaExec).configureEach { task ->
                 if (!task.jvmArgs.contains('-XstartOnFirstThread')) {
                     task.jvmArgs('-XstartOnFirstThread')
                 }
+            }
+        }
+    }
+}
+
+// Runs the M3 captures against the packaged release jar and production (intermediary) Minecraft instead of dev classes.
+tasks.register('m3CaptureJar', Jar) {
+    from sourceSets.m3Capture.output
+    archiveClassifier = 'm3-capture-dev'
+    destinationDirectory = layout.buildDirectory.dir('m3-capture')
+}
+
+tasks.register('remapM3CaptureJar', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = tasks.named('m3CaptureJar').flatMap { it.archiveFile }
+    classpath.from(sourceSets.m3Capture.compileClasspath)
+    addNestedDependencies = false
+    archiveClassifier = 'm3-capture'
+    destinationDirectory = layout.buildDirectory.dir('m3-capture')
+}
+
+// The jar is always compiled against loader_version; this only changes the loader it is started with.
+def productionLoader = configurations.create('productionLoader')
+dependencies.add('productionLoader', "net.fabricmc:fabric-loader:${providers.gradleProperty('productionLoaderVersion').getOrElse(project.loader_version)}")
+
+// Fabric Loader lists its own libraries in fabric-installer.json, not in its POM.
+def productionLoaderLibraries = objects.fileCollection().from(provider {
+    def loaderJar = productionLoader.files.find { it.name.startsWith('fabric-loader-') }
+    def installer = new groovy.json.JsonSlurper().parse(zipTree(loaderJar).matching { include 'fabric-installer.json' }.singleFile)
+    configurations.detachedConfiguration(installer.libraries.common.collect { dependencies.create(it.name) } as Dependency[])
+})
+
+tasks.register('runM3ProductionCapture', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    if (providers.gradleProperty('productionLoaderVersion').isPresent()) {
+        def defaults = files(classpath.from.collect())
+        classpath.setFrom(defaults.filter { !(it.name =~ /^(fabric-loader|sponge-mixin|asm)-/) }, productionLoader, productionLoaderLibraries)
+    }
+    mods.from(tasks.named('remapM3CaptureJar'))
+    runDir = layout.projectDirectory.dir('run/production')
+    programArgs.addAll('--width', '1280', '--height', '720')
+    jvmArgs.addAll(
+            "-Dcornea.m3OutputDir=${file('build/m3-production')}",
+            "-Dcornea.m3Packs=${providers.gradleProperty('m3Packs').getOrElse('MakeUp-UltraFast-9.3h.zip,BSL_v10.1.3.zip,off')}",
+            '-Dcornea.glErrorCheck=true')
+    def zulu8Java = new File(System.getProperty('user.home'), 'Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home/bin/java')
+    if (isMacArm64) {
+        dependsOn tasks.named('extractLwjglArm64Natives')
+        jvmArgs.add("-Dorg.lwjgl.librarypath=${layout.buildDirectory.dir('lwjgl-natives-macos-arm64').get().asFile}")
+        if (zulu8Java.isFile()) {
+            javaLauncher = javaToolchains.launcherFor {
+                languageVersion = JavaLanguageVersion.of(8)
+                vendor = JvmVendorSpec.AZUL
             }
         }
     }

@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 public class MixinSodiumWorldRenderer {
 	@ModifyArg(method = "initRenderer()V", remap = false,
 			at = @At(value = "INVOKE", remap = false,
-					target = "dev/cornea/pupil/client/render/SodiumWorldRenderer.createChunkRenderBackend (" +
+					target = "dev/cornea/pupil/client/render/SodiumWorldRenderer.createChunkRenderBackend(" +
 								"Ldev/cornea/pupil/client/gl/device/RenderDevice;" +
 								"Ldev/cornea/pupil/client/gui/SodiumGameOptions;" +
 								"Ldev/cornea/pupil/client/model/vertex/type/ChunkVertexType;" +

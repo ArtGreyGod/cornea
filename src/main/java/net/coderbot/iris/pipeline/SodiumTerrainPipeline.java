@@ -13,6 +13,7 @@ import net.coderbot.iris.pipeline.transform.TransformPatcher;
 import net.coderbot.iris.shaderpack.ProgramSet;
 import net.coderbot.iris.shaderpack.ProgramSource;
 import net.coderbot.iris.uniforms.CommonUniforms;
+import net.coderbot.iris.uniforms.custom.CustomUniforms;
 import net.coderbot.iris.uniforms.builtin.BuiltinReplacementUniforms;
 
 public class SodiumTerrainPipeline {
@@ -29,6 +30,7 @@ public class SodiumTerrainPipeline {
 	ProgramSet programSet;
 
 	private final WorldRenderingPipeline parent;
+	private final CustomUniforms customUniforms;
 
 	private final IntFunction<ProgramSamplers> createTerrainSamplers;
 	private final IntFunction<ProgramSamplers> createShadowSamplers;
@@ -40,7 +42,9 @@ public class SodiumTerrainPipeline {
 								 ProgramSet programSet, IntFunction<ProgramSamplers> createTerrainSamplers,
 								 IntFunction<ProgramSamplers> createShadowSamplers,
 								 IntFunction<ProgramImages> createTerrainImages,
-								 IntFunction<ProgramImages> createShadowImages) {
+								 IntFunction<ProgramImages> createShadowImages,
+								 CustomUniforms customUniforms) {
+		this.customUniforms = customUniforms;
 		this.parent = Objects.requireNonNull(parent);
 
 		Optional<ProgramSource> terrainSource = first(programSet.getGbuffersTerrain(), programSet.getGbuffersTexturedLit(), programSet.getGbuffersTextured(), programSet.getGbuffersBasic());
@@ -134,9 +138,17 @@ public class SodiumTerrainPipeline {
 		ProgramUniforms.Builder uniforms = ProgramUniforms.builder("<sodium shaders>", programId);
 
 		CommonUniforms.addCommonUniforms(uniforms, programSet.getPack().getIdMap(), programSet.getPackDirectives(), parent.getFrameUpdateNotifier());
+		customUniforms.assignTo(uniforms);
 		BuiltinReplacementUniforms.addBuiltinReplacementUniforms(uniforms);
 
-		return uniforms.buildUniforms();
+		ProgramUniforms built = uniforms.buildUniforms();
+		customUniforms.mapholderToPass(uniforms, built);
+
+		return built;
+	}
+
+	public CustomUniforms getCustomUniforms() {
+		return customUniforms;
 	}
 
 	public boolean hasShadowPass() {

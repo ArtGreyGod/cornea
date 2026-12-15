@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public class MixinChunkRenderManager {
 	@Redirect(method = "renderLayer",
 			at = @At(value = "INVOKE",
-					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderBackend.begin (" +
+					target = "dev/cornea/pupil/client/render/chunk/ChunkRenderBackend.begin(" +
 								"Lcom/mojang/blaze3d/vertex/PoseStack;" +
 							")V"))
 	private void iris$backendBeginExt(ChunkRenderBackend<?> backend, PoseStack poseStack,

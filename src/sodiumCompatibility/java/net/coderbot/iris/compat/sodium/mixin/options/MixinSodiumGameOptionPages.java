@@ -30,7 +30,7 @@ public class MixinSodiumGameOptionPages {
 					to = @At(value = "CONSTANT", args = "stringValue=Brightness")
 			),
 			at = @At(value = "INVOKE", remap = false,
-					target = "dev/cornea/pupil/client/gui/options/OptionGroup$Builder.add (" +
+					target = "dev/cornea/pupil/client/gui/options/OptionGroup$Builder.add(" +
 							"Ldev/cornea/pupil/client/gui/options/Option;" +
 							")Ldev/cornea/pupil/client/gui/options/OptionGroup$Builder;"),
 			allow = 1)
@@ -48,7 +48,7 @@ public class MixinSodiumGameOptionPages {
 					to = @At(value = "CONSTANT", args = "stringValue=Clouds Quality")
 			),
 			at = @At(value = "INVOKE", remap = false,
-					target = "dev/cornea/pupil/client/gui/options/OptionGroup$Builder.add (" +
+					target = "dev/cornea/pupil/client/gui/options/OptionGroup$Builder.add(" +
 								"Ldev/cornea/pupil/client/gui/options/Option;" +
 							")Ldev/cornea/pupil/client/gui/options/OptionGroup$Builder;"),
 			allow = 1)

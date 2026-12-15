@@ -29,7 +29,7 @@ public class MixinFluidRenderer {
 	}
 
 	@Redirect(method = "calculateQuadColors", remap = false,
-			at = @At(value = "INVOKE", target = "dev/cornea/pupil/client/util/color/ColorABGR.mul (IF)I", remap = false))
+			at = @At(value = "INVOKE", target = "dev/cornea/pupil/client/util/color/ColorABGR.mul(IF)I", remap = false))
 	private int iris$applySeparateAo(int color, float ao) {
 		if (useSeparateAo) {
 			color &= 0x00FFFFFF;

@@ -16,6 +16,7 @@ import net.coderbot.iris.gl.program.ProgramImages;
 import net.coderbot.iris.gl.program.ProgramSamplers;
 import net.coderbot.iris.gl.program.FixedFunctionUniforms;
 import net.coderbot.iris.gl.program.ProgramUniforms;
+import net.coderbot.iris.uniforms.custom.CustomUniforms;
 import net.minecraft.resources.ResourceLocation;
 
 public class IrisChunkProgram extends ChunkProgram {
@@ -26,6 +27,8 @@ public class IrisChunkProgram extends ChunkProgram {
 	@Nullable
 	private final ProgramUniforms irisProgramUniforms;
 
+	private final CustomUniforms customUniforms;
+
 	@Nullable
 	private final ProgramSamplers irisProgramSamplers;
 
@@ -33,7 +36,7 @@ public class IrisChunkProgram extends ChunkProgram {
 	private final ProgramImages irisProgramImages;
 
 	public IrisChunkProgram(RenderDevice owner, ResourceLocation name, int handle,
-							@Nullable ProgramUniforms irisProgramUniforms, @Nullable ProgramSamplers irisProgramSamplers,
+							@Nullable ProgramUniforms irisProgramUniforms, CustomUniforms customUniforms, @Nullable ProgramSamplers irisProgramSamplers,
 							@Nullable ProgramImages irisProgramImages) {
 		super(owner, name, handle, ChunkShaderFogComponent.None::new);
 		// This program wasn't created by ProgramCreator, and its name might have belonged to another program before.
@@ -41,6 +44,7 @@ public class IrisChunkProgram extends ChunkProgram {
 		this.uModelViewMatrix = this.getUniformLocation("iris_ModelViewMatrix");
 		this.uNormalMatrix = this.getUniformLocation("iris_NormalMatrix");
 		this.irisProgramUniforms = irisProgramUniforms;
+		this.customUniforms = customUniforms;
 		this.irisProgramSamplers = irisProgramSamplers;
 		this.irisProgramImages = irisProgramImages;
 	}
@@ -50,6 +54,7 @@ public class IrisChunkProgram extends ChunkProgram {
 
 		if (irisProgramUniforms != null) {
 			irisProgramUniforms.update();
+			customUniforms.push(irisProgramUniforms);
 		}
 
 		if (irisProgramSamplers != null) {
