@@ -5,19 +5,36 @@ import net.coderbot.iris.test.IrisTests;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.StringReader;
+import java.io.UncheckedIOException;
+import java.util.Properties;
+
 public class PreprocessorTest {
+	/**
+	 * The preprocessor leaves line continuations alone, since the properties loader that runs after it handles them.
+	 */
+	private static String loadProperty(String source) {
+		Properties properties = new Properties();
+
+		try {
+			properties.load(new StringReader(PropertiesPreprocessor.preprocessSource(source, IrisTests.TEST_ENVIRONMENT_DEFINES)));
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+
+		return properties.getProperty("key");
+	}
+
 	@Test
 	void testWeirdPropertiesLineContinuation() {
 		// This weirdness shows up in Voyager Shaders.
-		Assertions.assertEquals("Test\n", PropertiesPreprocessor.preprocessSource("\\\t\t   \nTest",
-			IrisTests.TEST_ENVIRONMENT_DEFINES));
+		Assertions.assertEquals("value", loadProperty("key=\\\t\t   \nvalue"));
 	}
 
 	@Test
 	void testNormalPropertiesLineContinuation() {
-		// This weirdness shows up in Voyager Shaders.
-		Assertions.assertEquals("Test Test\n", PropertiesPreprocessor.preprocessSource("Test \\\nTest",
-			IrisTests.TEST_ENVIRONMENT_DEFINES));
+		Assertions.assertEquals("one two", loadProperty("key=one \\\ntwo"));
 	}
 
 	@Test

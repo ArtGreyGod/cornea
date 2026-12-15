@@ -180,7 +180,14 @@ public class CustomUniforms implements FunctionContext {
 
 	public void assignTo(LocationalUniformHolder targetHolder) {
 		Object2IntMap<CachedUniform> locations = new Object2IntOpenHashMap<>();
-		for (CachedUniform uniform : this.uniformOrder) {
+		// Iris also assigns the built-in uniforms here, and uploads all of them whenever the program changes. That is too
+		// slow on 1.16, where programs change constantly, so ProgramUniforms keeps uploading those once per frame.
+		for (CachedUniform uniform : this.uniforms) {
+			if (!this.uniformOrder.contains(uniform)) {
+				// broken
+				continue;
+			}
+
 			try {
 				OptionalInt location = targetHolder.location(uniform.getName(), Type.convert(uniform.getType()));
 				if (location.isPresent()) {

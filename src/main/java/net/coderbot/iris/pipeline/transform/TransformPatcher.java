@@ -22,6 +22,10 @@ import io.github.douira.glsl_transformer.cst.token_filter.ChannelFilter;
 import io.github.douira.glsl_transformer.cst.token_filter.TokenChannel;
 import io.github.douira.glsl_transformer.cst.token_filter.TokenFilter;
 import io.github.douira.glsl_transformer.util.LRUCache;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import net.coderbot.iris.gl.texture.TextureType;
+import net.coderbot.iris.helpers.Tri;
+import net.coderbot.iris.shaderpack.texture.TextureStage;
 import net.coderbot.iris.gbuffer_overrides.matching.InputAvailability;
 import net.coderbot.iris.pipeline.PatchedShaderPrinter;
 
@@ -167,7 +171,11 @@ public class TransformPatcher {
 						case COMPOSITE:
 							CompositeTransformer.transform(transformer, tree, root);
 							break;
+						case COMPUTE:
+							CompositeDepthTransformer.transform(transformer, tree, root);
+							break;
 					}
+					TextureTransformer.transform(root, parameters.stage, parameters.textureMap);
 					CompatibilityTransformer.transformEach(transformer, tree, root, parameters);
 				});
 			}
@@ -216,15 +224,26 @@ public class TransformPatcher {
 		return result;
 	}
 
-	public static Map<PatchShaderType, String> patchAttributes(String vertex, String geometry, String fragment, InputAvailability inputs) {
-		return transform(vertex, geometry, fragment, new AttributeParameters(Patch.ATTRIBUTES, geometry != null, inputs));
+	public static Map<PatchShaderType, String> patchAttributes(String vertex, String geometry, String fragment, InputAvailability inputs, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, fragment, new AttributeParameters(Patch.ATTRIBUTES, geometry != null, inputs, textureMap));
 	}
 
-	public static Map<PatchShaderType, String> patchSodiumTerrain(String vertex, String geometry, String fragment) {
-		return transform(vertex, geometry, fragment, new Parameters(Patch.SODIUM_TERRAIN));
+	public static Map<PatchShaderType, String> patchSodiumTerrain(String vertex, String geometry, String fragment, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, fragment, new Parameters(Patch.SODIUM_TERRAIN, TextureStage.GBUFFERS_AND_SHADOW, textureMap));
 	}
 
-	public static Map<PatchShaderType, String> patchComposite(String vertex, String geometry, String fragment) {
-		return transform(vertex, geometry, fragment, new Parameters(Patch.COMPOSITE));
+	public static Map<PatchShaderType, String> patchComposite(String vertex, String geometry, String fragment, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, fragment, new Parameters(Patch.COMPOSITE, stage, textureMap));
+	}
+
+	public static String patchCompute(String compute, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		if (compute == null) {
+			return null;
+		}
+
+		EnumMap<PatchShaderType, String> inputs = new EnumMap<>(PatchShaderType.class);
+		inputs.put(PatchShaderType.COMPUTE, compute);
+		// Compute shaders are compiled once per pack load, so caching them isn't worth it.
+		return transformer.transform(inputs, new Parameters(Patch.COMPUTE, stage, textureMap)).get(PatchShaderType.COMPUTE);
 	}
 }

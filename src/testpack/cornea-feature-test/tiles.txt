@@ -1,0 +1,8 @@
+custom_uniforms
+custom_uniform_functions
+texture_3d_replaces_sampler
+custom_texture_3d
+custom_texture_rectangle
+custom_texture_1d
+shadow_composites
+shadow_color_flip
