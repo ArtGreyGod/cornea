@@ -5,6 +5,8 @@ import net.coderbot.iris.gbuffer_overrides.matching.SpecialCondition;
 import net.coderbot.iris.gl.state.StateUpdateNotifiers;
 import net.coderbot.iris.pipeline.WorldRenderingPhase;
 import net.coderbot.iris.pipeline.WorldRenderingPipeline;
+import net.coderbot.iris.vertices.IrisVertexFormats;
+import org.lwjgl.opengl.GL20C;
 
 public class GbufferPrograms {
 	private static boolean entities;
@@ -103,6 +105,13 @@ public class GbufferPrograms {
 		if (phaseChangeListener != null) {
 			phaseChangeListener.run();
 		}
+	}
+
+	/**
+	 * Entity IDs are usually vertex attributes. This one is used for vertex formats that don't have them.
+	 */
+	public static void setFallbackEntityId(int id) {
+		GL20C.glVertexAttrib3f(IrisVertexFormats.ENTITY_ID_LOCATION, id, 0, 0);
 	}
 
 	public static void setupSpecialRenderCondition(SpecialCondition override) {

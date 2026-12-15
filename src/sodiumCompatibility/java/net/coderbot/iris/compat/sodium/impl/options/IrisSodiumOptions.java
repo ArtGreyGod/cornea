@@ -8,6 +8,7 @@ import dev.cornea.pupil.client.gui.options.control.CyclingControl;
 import dev.cornea.pupil.client.gui.options.control.SliderControl;
 import dev.cornea.pupil.client.gui.options.storage.MinecraftOptionsStorage;
 import net.coderbot.iris.Iris;
+import net.coderbot.iris.colorspace.ColorSpace;
 import net.coderbot.iris.gui.option.IrisVideoSettings;
 import net.minecraft.client.Options;
 
@@ -37,6 +38,26 @@ public class IrisSodiumOptions {
 		((OptionImplExtended) maxShadowDistanceSlider).iris$dynamicallyEnable(IrisVideoSettings::isShadowDistanceSliderEnabled);
 
 		return maxShadowDistanceSlider;
+	}
+
+	public static OptionImpl<Options, ColorSpace> createColorSpaceButton(MinecraftOptionsStorage vanillaOpts) {
+		return OptionImpl.createBuilder(ColorSpace.class, vanillaOpts)
+				.setName("Color Space")
+				.setTooltip("The color space to transform the screen to. Works on top of shader packs. Use sRGB if unsure.")
+				.setControl(option -> new CyclingControl<>(option, ColorSpace.class,
+						new String[] { "sRGB", "DCI-P3", "Display P3", "REC2020", "Adobe RGB" }))
+				.setBinding((options, value) -> {
+							IrisVideoSettings.colorSpace = value;
+							try {
+								Iris.getIrisConfig().save();
+							} catch (IOException e) {
+								e.printStackTrace();
+							}
+						},
+						options -> IrisVideoSettings.colorSpace)
+				.setImpact(OptionImpact.LOW)
+				.setEnabled(true)
+				.build();
 	}
 
 	public static OptionImpl<Options, SupportedGraphicsMode> createLimitedVideoSettingsButton(MinecraftOptionsStorage vanillaOpts) {

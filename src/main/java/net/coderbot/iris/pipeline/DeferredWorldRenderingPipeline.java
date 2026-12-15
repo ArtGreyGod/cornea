@@ -26,7 +26,6 @@ import net.coderbot.iris.gl.framebuffer.GlFramebuffer;
 import net.coderbot.iris.gl.image.GlImage;
 import net.coderbot.iris.gl.sampler.SamplerLimits;
 import net.coderbot.iris.colorspace.ColorSpace;
-import net.coderbot.iris.colorspace.ColorSpaceComputeConverter;
 import net.coderbot.iris.colorspace.ColorSpaceConverter;
 import net.coderbot.iris.colorspace.ColorSpaceFragmentConverter;
 import net.coderbot.iris.gui.option.IrisVideoSettings;
@@ -89,8 +88,6 @@ import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL21C;
@@ -230,7 +227,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		if (!programs.getPackDirectives().getBufferObjects().isEmpty()) {
 			if (IrisRenderSystem.supportsSSBO()) {
-				this.shaderStorageBufferHolder = new ShaderStorageBufferHolder(programs.getPackDirectives().getBufferObjects());
+				RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+				this.shaderStorageBufferHolder = new ShaderStorageBufferHolder(programs.getPackDirectives().getBufferObjects(), main.width, main.height);
 
 				this.shaderStorageBufferHolder.setupBuffers();
 			} else {
@@ -458,11 +456,6 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			this.shadowRenderer = null;
 		}
 
-		this.clearPassesFull = ClearPassCreator.createClearPasses(renderTargets, true,
-				programs.getPackDirectives().getRenderTargetDirectives());
-		this.clearPasses = ClearPassCreator.createClearPasses(renderTargets, false,
-				programs.getPackDirectives().getRenderTargetDirectives());
-
 		// SodiumTerrainPipeline setup follows.
 
 		Supplier<ImmutableSet<Integer>> flipped =
@@ -537,15 +530,20 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		this.setup = createSetupComputes(programs.getSetup(), programs);
 
+		// Render targets only exist if a program uses them, so this has to come after all of them.
+		this.clearPassesFull = ClearPassCreator.createClearPasses(renderTargets, true,
+				programs.getPackDirectives().getRenderTargetDirectives());
+		this.clearPasses = ClearPassCreator.createClearPasses(renderTargets, false,
+				programs.getPackDirectives().getRenderTargetDirectives());
+
 		// Pupil's chunk programs are created later, but they come from the same sources as programs that exist already.
 		this.customUniforms.optimise();
 
 		currentColorSpace = IrisVideoSettings.colorSpace;
 		if (programs.getPackDirectives().supportsColorCorrection()) {
 			colorSpaceConverter = null;
-		} else if (IrisRenderSystem.supportsCompute()) {
-			colorSpaceConverter = new ColorSpaceComputeConverter(mainTarget.width, mainTarget.height, currentColorSpace);
 		} else {
+			// NB: upstream stopped using the compute version, because a grid appeared on some devices.
 			colorSpaceConverter = new ColorSpaceFragmentConverter(mainTarget.width, mainTarget.height, currentColorSpace);
 		}
 
@@ -1112,6 +1110,9 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			compositeRenderer.recalculateSizes();
 			finalPassRenderer.recalculateSwapPassSize();
 			customImages.forEach(image -> image.updateNewSize(main.width, main.height));
+			if (shaderStorageBufferHolder != null) {
+				shaderStorageBufferHolder.hasResizedScreen(main.width, main.height);
+			}
 
 			this.clearPassesFull.forEach(clearPass -> renderTargets.destroyFramebuffer(clearPass.getFramebuffer()));
 			this.clearPasses.forEach(clearPass -> renderTargets.destroyFramebuffer(clearPass.getFramebuffer()));
@@ -1255,6 +1256,11 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 	@Override
 	public void beginHand() {
+		beginPass(null);
+		isRenderingFullScreenPass = true;
+		centerDepthSampler.sampleCenterDepth();
+		isRenderingFullScreenPass = false;
+
 		// We need to copy the current depth texture so that depthtex2 can contain the depth values for
 		// all non-translucent content without the hand, as required.
 		renderTargets.copyPreHandDepth();
@@ -1432,16 +1438,20 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		isRenderingFullScreenPass = true;
 
-		centerDepthSampler.sampleCenterDepth();
-
 		compositeRenderer.renderAll();
 		finalPassRenderer.renderFinalPass();
 
-		if (colorSpaceConverter != null) {
-			colorSpaceConverter.process(Minecraft.getInstance().getMainRenderTarget().colorTextureId);
-		}
-
 		isRenderingFullScreenPass = false;
+	}
+
+	@Override
+	public void finalizeGameRendering() {
+		if (colorSpaceConverter != null) {
+			isRenderingFullScreenPass = true;
+			colorSpaceConverter.process(Minecraft.getInstance().getMainRenderTarget().colorTextureId);
+			isRenderingFullScreenPass = false;
+			Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+		}
 	}
 
 	@Override

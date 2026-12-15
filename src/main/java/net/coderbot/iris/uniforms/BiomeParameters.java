@@ -8,7 +8,9 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.IntSupplier;
 import java.util.function.ToIntFunction;
 
@@ -50,6 +52,48 @@ public class BiomeParameters {
 		addBiomes(uniforms);
 		addCategories(uniforms);
 
+	}
+
+	/** Names that biomes got in 1.18, and what they are called here. */
+	private static final String[][] RENAMED_BIOMES = {
+			{"SNOWY_PLAINS", "SNOWY_TUNDRA"}, {"SPARSE_JUNGLE", "JUNGLE_EDGE"}, {"STONY_SHORE", "STONE_SHORE"},
+			{"OLD_GROWTH_BIRCH_FOREST", "TALL_BIRCH_FOREST"}, {"OLD_GROWTH_PINE_TAIGA", "GIANT_TREE_TAIGA"},
+			{"OLD_GROWTH_SPRUCE_TAIGA", "GIANT_SPRUCE_TAIGA"}, {"WINDSWEPT_HILLS", "MOUNTAINS"},
+			{"WINDSWEPT_FOREST", "WOODED_MOUNTAINS"}, {"WINDSWEPT_GRAVELLY_HILLS", "GRAVELLY_MOUNTAINS"},
+			{"WINDSWEPT_SAVANNA", "SHATTERED_SAVANNA"}, {"WOODED_BADLANDS", "WOODED_BADLANDS_PLATEAU"}
+	};
+
+	/**
+	 * Biomes that don't exist here. Packs compare the current biome with lists of them, and the whole list would be
+	 * ignored if one of the names was unknown.
+	 */
+	private static final String[] NEWER_BIOMES = {
+			"DRIPSTONE_CAVES", "LUSH_CAVES", "DEEP_DARK", "MEADOW", "GROVE", "SNOWY_SLOPES", "FROZEN_PEAKS", "JAGGED_PEAKS",
+			"STONY_PEAKS", "MANGROVE_SWAMP", "CHERRY_GROVE", "PALE_GARDEN"
+	};
+
+	public static Map<String, Integer> getBiomeDefines() {
+		Map<String, Integer> defines = new LinkedHashMap<>();
+
+		for (Biome biome : Registry.BIOME) {
+			ResourceLocation id = Registry.BIOME.getKey(biome);
+			if (id != null && id.getNamespace().equals("minecraft")) {
+				defines.put("BIOME_" + id.getPath().toUpperCase(Locale.ROOT), Registry.BIOME.getId(biome));
+			}
+		}
+
+		for (String[] names : RENAMED_BIOMES) {
+			Integer id = defines.get("BIOME_" + names[1]);
+			if (id != null) {
+				defines.putIfAbsent("BIOME_" + names[0], id);
+			}
+		}
+
+		for (String name : NEWER_BIOMES) {
+			defines.putIfAbsent("BIOME_" + name, -1);
+		}
+
+		return defines;
 	}
 
 	public static void addBiomes(UniformHolder uniforms) {
