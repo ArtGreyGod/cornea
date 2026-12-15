@@ -40,7 +40,8 @@ int check(int tile) {
 	if (tile == 3) ok = near(texture3D(cfVolume, vec3(0.875, 0.125, 0.375)).rgb, texel(3.0, 0.0, 1.0));
 	if (tile == 4) ok = near(texture2DRect(cfRect, vec2(1.5, 2.5)).rgb, texel(1.0, 2.0, 0.0));
 	if (tile == 5) ok = near(texture1D(cfLine, 0.625).rgb, texel(2.0, 0.0, 0.0));
-	if (tile == 6) ok = texture2D(shadowcolor1, vec2(0.5)).b > 0.99;
+	// The buffer is cleared to white, so blue alone does not prove that the pass ran
+	if (tile == 6) ok = texture2D(shadowcolor1, vec2(0.5)).b > 0.99 && texture2D(shadowcolor1, vec2(0.5)).r < 0.99;
 	if (tile == 7) ok = near(texture2D(shadowcolor1, vec2(0.5)).rgb, vec3(0.25, 1.0, 1.0));
 
 	return ok ? PASS : FAIL;

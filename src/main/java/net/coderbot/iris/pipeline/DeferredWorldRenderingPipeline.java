@@ -374,7 +374,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				this.shadowCompositeRenderer = new ShadowCompositeRenderer(this, programs.getPackDirectives(), programs.getShadowComposite(), programs.getShadowCompCompute(), this.shadowRenderTargets, customTextureManager.getNoiseTexture(), updateNotifier,
 					customTextureManager.getCustomTextureIdMap(TextureStage.SHADOWCOMP), programs.getPackDirectives().getExplicitFlips("shadowcomp_pre"), customTextureManager.getIrisCustomTextures(), customUniforms);
 				this.shadowRenderer = new ShadowRenderer(programs.getShadow().orElse(null),
-					programs.getPackDirectives(), shadowRenderTargets, shadowCompositeRenderer, customUniforms);
+					programs.getPackDirectives(), shadowRenderTargets, customUniforms);
 				shadowRenderer.setUsesImages(shadowProgram != null && shadowProgram.getActiveImages() > 0);
 			} else {
 				shadowCompositeRenderer = null;
@@ -1118,6 +1118,14 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			// needed to remove blend mode overrides and similar
 			beginPass(null);
 			isRenderingShadow = false;
+
+			// These are full screen passes. Without this flag, the draw hook would replace their program and
+			// framebuffer with the ones of the shadow pass.
+			isRenderingFullScreenPass = true;
+
+			shadowCompositeRenderer.renderAll();
+
+			isRenderingFullScreenPass = false;
 		}
 
 		if (!shouldRenderPrepareBeforeShadow) {

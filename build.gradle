@@ -36,7 +36,7 @@ loom {
             create(runName) {
                 client()
                 source(sourceSets.m3Capture)
-                property('cornea.m3OutputDir', file("docs/evidence/m3/${folder}").absolutePath)
+                property('cornea.m3OutputDir', file("build/capture/${folder}").absolutePath)
                 property('cornea.m3Packs', providers.gradleProperty('m3Packs').getOrElse(packs))
                 property('cornea.glErrorCheck', 'true')
                 if (folder == 'vanilla-fallback') {
