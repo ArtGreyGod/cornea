@@ -2,6 +2,7 @@
 
 package net.coderbot.iris.gl.shader;
 
+import net.coderbot.iris.gl.program.FixedFunctionUniforms;
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.coderbot.iris.gl.GLDebug;
 import net.coderbot.iris.gl.IrisRenderSystem;
@@ -15,6 +16,7 @@ public class ProgramCreator {
 
 	public static int create(String name, GlShader... shaders) {
 		int program = GlStateManager.glCreateProgram();
+		FixedFunctionUniforms.invalidate(program);
 
 		// TODO: This is *really* hardcoded, we need to refactor this to support external calls
 		// to glBindAttribLocation

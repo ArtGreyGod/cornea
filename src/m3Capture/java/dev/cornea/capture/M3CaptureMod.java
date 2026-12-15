@@ -1,0 +1,603 @@
+package dev.cornea.capture;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.GlUtil;
+import com.mojang.blaze3d.platform.NativeImage;
+import dev.cornea.glcore.gl.GlCoreContext;
+import net.coderbot.iris.Iris;
+import net.coderbot.iris.config.CorneaRuntimeSettings;
+import net.coderbot.iris.gui.screen.ShaderPackScreen;
+import net.coderbot.iris.pipeline.WorldRenderingPipeline;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.DataPackConfig;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldGenSettings;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.lwjgl.Version;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.OptionalLong;
+
+/**
+ * Development-only automated screenshot and chunk-rebuild soak harness for M3 (Pupil).
+ */
+public final class M3CaptureMod implements ClientModInitializer {
+    private static final Logger LOGGER = LogManager.getLogger("cornea-m3-capture");
+    private static final String WORLD_FOLDER_NAME = "cornea_m3_world";
+    private static final long WORLD_SEED = 424242L;
+
+    private enum Phase {
+        WAIT_TITLE_SCREEN, CREATE_WORLD, WAIT_WORLD_JOIN, BUILD_STATIONS, WAIT_BUILD_SETTLE, SELECT_PACK, SCENES, FINISH, DONE
+    }
+
+    private enum Scene {
+        MENU, DAY, SUNSET, NIGHT, RAIN, ENTITIES, UNDERWATER, NETHER, END
+    }
+
+    /** Each entry is a zip name in the shaderpacks folder, or "off". */
+    private String[] packs;
+    private int packIndex = 0;
+    private int sceneIndex = 0;
+    private final List<String> sceneReports = new ArrayList<>();
+
+    private File outputDir;
+    private Phase phase = Phase.WAIT_TITLE_SCREEN;
+    private int waitTicks = 0;
+    private boolean stepPrepared = false;
+    private boolean initializedOptions = false;
+    private final List<String> capturedScenes = new ArrayList<>();
+
+    private int baseX = 0;
+    private int baseY = 64;
+    private int baseZ = 0;
+    private int netherX = 0;
+    private int netherY = 64;
+    private int netherZ = 0;
+
+
+    @Override
+    public void onInitializeClient() {
+        String prop = System.getProperty("cornea.m3OutputDir");
+        if (prop == null || prop.trim().isEmpty()) {
+            LOGGER.info("M3 capture harness loaded without cornea.m3OutputDir; staying idle.");
+            return;
+        }
+        outputDir = new File(prop);
+        packs = System.getProperty("cornea.m3Packs", "off").split(",");
+        if (!outputDir.exists() && !outputDir.mkdirs()) {
+            throw new IllegalStateException("Failed to create M3 output directory: " + outputDir);
+        }
+        LOGGER.info("M3 capture harness active; outputDir={}", outputDir.getAbsolutePath());
+        ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
+    }
+
+    private void onClientTick(Minecraft mc) {
+        if (phase == Phase.DONE) {
+            return;
+        }
+        if (mc.options != null) {
+            if (!initializedOptions) {
+                mc.options.pauseOnLostFocus = false;
+                mc.options.renderDistance = 8;
+                mc.options.hideGui = false;
+                mc.options.renderDebug = false;
+                initializedOptions = true;
+            }
+            mc.options.tutorialStep = TutorialSteps.NONE;
+            mc.getToasts().clear();
+        }
+
+        try {
+            tickStateMachine(mc);
+        } catch (Throwable t) {
+            LOGGER.error("M3 capture failed in phase {}", phase, t);
+            phase = Phase.DONE;
+            mc.stop();
+        }
+    }
+
+    private void tickStateMachine(Minecraft mc) throws IOException {
+        switch (phase) {
+            case WAIT_TITLE_SCREEN: {
+                if (mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
+                    if (++waitTicks >= 45) {
+                        transition(Phase.CREATE_WORLD);
+                    }
+                }
+                break;
+            }
+            case CREATE_WORLD: {
+                File worldDir = new File(new File(mc.gameDirectory, "saves"), WORLD_FOLDER_NAME);
+                deleteRecursive(worldDir);
+                LevelSettings settings = new LevelSettings(
+                        "Cornea M3 Verification",
+                        GameType.CREATIVE,
+                        false,
+                        Difficulty.PEACEFUL,
+                        true,
+                        new GameRules(),
+                        DataPackConfig.DEFAULT
+                );
+                WorldGenSettings worldGen = WorldGenSettings.makeDefault()
+                        .withSeed(false, OptionalLong.of(WORLD_SEED));
+                mc.createLevel(WORLD_FOLDER_NAME, settings, RegistryAccess.builtin(), worldGen);
+                transition(Phase.WAIT_WORLD_JOIN);
+                break;
+            }
+            case WAIT_WORLD_JOIN: {
+                if (mc.level != null && mc.player != null && mc.getSingleplayerServer() != null) {
+                    if (++waitTicks >= 40) {
+                        transition(Phase.BUILD_STATIONS);
+                    }
+                }
+                break;
+            }
+            case BUILD_STATIONS: {
+                if (!stepPrepared) {
+                    stepPrepared = true;
+                    IntegratedServer server = mc.getSingleplayerServer();
+                    server.execute(() -> prepareWorldStations(server));
+                }
+                if (++waitTicks >= 25) {
+                    transition(Phase.WAIT_BUILD_SETTLE);
+                }
+                break;
+            }
+            case WAIT_BUILD_SETTLE: {
+                if (!stepPrepared) {
+                    stepPrepared = true;
+                    teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, 180.0f, 8.0f);
+                }
+                snapClientLook(mc, 180.0f, 8.0f);
+                if (waitUntilChunksReady(mc, 50, 120)) {
+                    transition(Phase.SELECT_PACK);
+                }
+                break;
+            }
+            case SELECT_PACK: {
+                String pack = packs[packIndex];
+                boolean enabled = !pack.equals("off");
+                Iris.getIrisConfig().setShaderPackName(enabled ? pack : null);
+                Iris.getIrisConfig().setShadersEnabled(enabled);
+                Iris.getIrisConfig().save();
+                Iris.reload();
+                sceneIndex = 0;
+                transition(Phase.SCENES);
+                break;
+            }
+            case SCENES: {
+                tickScene(mc, Scene.values()[sceneIndex]);
+                break;
+            }
+            case FINISH: {
+                writeReport();
+                LOGGER.info("Captured {} M3 scenes into {} (glErrorCount={})",
+                        capturedScenes.size(), outputDir.getAbsolutePath(), GlCoreContext.get().getGlErrorCount());
+                phase = Phase.DONE;
+                mc.stop();
+                break;
+            }
+            case DONE:
+            default:
+                break;
+        }
+    }
+
+    private void tickScene(Minecraft mc, Scene scene) throws IOException {
+        float yaw = scene == Scene.END ? 135.0f : scene == Scene.ENTITIES ? 0.0f : 180.0f;
+        float pitch = scene == Scene.SUNSET || scene == Scene.NIGHT ? 0.0f : 8.0f;
+
+        if (!stepPrepared) {
+            stepPrepared = true;
+            switch (scene) {
+                case MENU:
+                    runCommand(mc, "time set 6000");
+                    teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, yaw, pitch);
+                    break;
+                case DAY:
+                    runCommand(mc, "time set 3500");
+                    break;
+                case SUNSET:
+                    runCommand(mc, "time set 12400");
+                    break;
+                case NIGHT:
+                    runCommand(mc, "time set 18000");
+                    break;
+                case RAIN:
+                    runCommand(mc, "time set 6000");
+                    runCommand(mc, "weather rain 6000");
+                    break;
+                case ENTITIES:
+                    runCommand(mc, "weather clear 6000");
+                    break;
+                case UNDERWATER:
+                    teleportPlayer(mc, Level.OVERWORLD, baseX + 24.5, baseY - 3.2, baseZ + 3.5, yaw, pitch);
+                    break;
+                case NETHER:
+                    teleportPlayer(mc, Level.NETHER, netherX + 0.5, netherY + 1.0, netherZ + 0.5, yaw, pitch);
+                    break;
+                case END:
+                    IntegratedServer server = mc.getSingleplayerServer();
+                    server.execute(() -> prepareEndPlatform(server));
+                    teleportPlayer(mc, Level.END, 34.5, 72.0, 34.5, yaw, pitch);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        snapClientLook(mc, yaw, pitch);
+
+        // Dimension changes close the open screen, so wait for the teleport to finish first.
+        if (scene == Scene.MENU && mc.screen == null && waitTicks >= 40) {
+            mc.setScreen(new ShaderPackScreen(null));
+        }
+
+        // Rain needs time to fade in and out, dimension changes rebuild the whole pipeline.
+        int minTicks = scene == Scene.RAIN || scene == Scene.ENTITIES || scene.ordinal() >= Scene.UNDERWATER.ordinal() ? 120 : 60;
+        if (!waitUntilChunksReady(mc, minTicks, 200)) {
+            return;
+        }
+
+        String pack = packs[packIndex].replace(".zip", "");
+        String fileName = String.format(Locale.ROOT, "%s_%d_%s.png", pack, sceneIndex + 1, scene.name().toLowerCase(Locale.ROOT));
+        capture(mc, fileName);
+        WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+        sceneReports.add(String.format(Locale.ROOT,
+                "    {\"file\": \"%s\", \"pipeline\": \"%s\", \"sodiumTerrainPipeline\": %b, \"fps\": %d, \"glErrorsSoFar\": %d}",
+                escapeJson(fileName),
+                pipeline == null ? "none" : pipeline.getClass().getSimpleName(),
+                pipeline != null && pipeline.getSodiumTerrainPipeline() != null,
+                parseLeadingFps(mc.fpsString),
+                GlCoreContext.get().getGlErrorCount()));
+
+        if (scene == Scene.MENU) {
+            mc.setScreen(null);
+        }
+
+        if (++sceneIndex < Scene.values().length) {
+            transition(Phase.SCENES);
+        } else if (++packIndex < packs.length) {
+            transition(Phase.SELECT_PACK);
+        } else {
+            transition(Phase.FINISH);
+        }
+    }
+
+    private void prepareWorldStations(IntegratedServer server) {
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) {
+            throw new IllegalStateException("Overworld level is null");
+        }
+
+        runServerCommand(server, "gamerule doDaylightCycle false");
+        runServerCommand(server, "gamerule doWeatherCycle false");
+        runServerCommand(server, "gamerule doMobSpawning false");
+        runServerCommand(server, "gamerule doFireTick false");
+        runServerCommand(server, "gamerule randomTickSpeed 0");
+        runServerCommand(server, "gamerule sendCommandFeedback false");
+        runServerCommand(server, "gamerule announceAdvancements false");
+        runServerCommand(server, "time set 6000");
+        runServerCommand(server, "weather clear 6000");
+
+        int[] site = findOverworldSite(overworld);
+        baseX = site[0];
+        baseZ = site[1];
+        baseY = Math.max(64, overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, baseX, baseZ));
+        LOGGER.info("Selected M3 Overworld site at ({}, {}, {})", baseX, baseY, baseZ);
+
+        // Foreground pad & showcase testing cutout (leaves, flowers, tall grass, glass) + translucency (water)
+        fillSolid(overworld, baseX - 5, baseY - 2, baseZ - 11, baseX + 5, baseY, baseZ + 2, Blocks.GRASS_BLOCK.defaultBlockState());
+        fillAir(overworld, baseX - 5, baseY + 1, baseZ - 11, baseX + 5, baseY + 7, baseZ + 2);
+        fillSolid(overworld, baseX - 2, baseY, baseZ - 1, baseX + 2, baseY, baseZ + 2, Blocks.STONE_BRICKS.defaultBlockState());
+
+        // Cutout foliage arch on left
+        overworld.setBlockAndUpdate(new BlockPos(baseX - 4, baseY + 1, baseZ - 6), Blocks.OAK_LOG.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX - 4, baseY + 2, baseZ - 6), Blocks.OAK_LOG.defaultBlockState());
+        fillSolid(overworld, baseX - 5, baseY + 3, baseZ - 7, baseX - 3, baseY + 4, baseZ - 5, Blocks.OAK_LEAVES.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX - 2, baseY + 1, baseZ - 5), Blocks.GRASS.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX - 1, baseY + 1, baseZ - 5), Blocks.POPPY.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX, baseY + 1, baseZ - 5), Blocks.DANDELION.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX - 2, baseY + 1, baseZ - 7), Blocks.GLASS.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX - 2, baseY + 2, baseZ - 7), Blocks.GLASS.defaultBlockState());
+
+        // Translucent water showcase basin on right
+        fillSolid(overworld, baseX + 1, baseY - 2, baseZ - 9, baseX + 5, baseY - 2, baseZ - 4, Blocks.PRISMARINE_BRICKS.defaultBlockState());
+        fillSolid(overworld, baseX + 1, baseY - 1, baseZ - 9, baseX + 5, baseY, baseZ - 4, Blocks.WATER.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX + 3, baseY - 2, baseZ - 6), Blocks.SEA_LANTERN.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX + 2, baseY + 1, baseZ - 4), Blocks.TORCH.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(baseX - 2, baseY + 1, baseZ - 4), Blocks.TORCH.defaultBlockState());
+
+        // Deep underwater kelp/seagrass tank at (baseX + 24, baseY, baseZ)
+        int ux = baseX + 24;
+        fillSolid(overworld, ux - 5, baseY - 8, baseZ - 10, ux + 5, baseY, baseZ + 6, Blocks.STONE_BRICKS.defaultBlockState());
+        fillAir(overworld, ux - 4, baseY + 1, baseZ - 9, ux + 4, baseY + 4, baseZ + 5);
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -9; dz <= 5; dz++) {
+                overworld.setBlockAndUpdate(new BlockPos(ux + dx, baseY - 7, baseZ + dz),
+                        ((dx + dz) & 1) == 0 ? Blocks.SAND.defaultBlockState() : Blocks.PRISMARINE_BRICKS.defaultBlockState());
+                for (int dy = -6; dy <= 0; dy++) {
+                    overworld.setBlockAndUpdate(new BlockPos(ux + dx, baseY + dy, baseZ + dz), Blocks.WATER.defaultBlockState());
+                }
+            }
+        }
+        overworld.setBlockAndUpdate(new BlockPos(ux - 2, baseY - 7, baseZ - 4), Blocks.SEA_LANTERN.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(ux + 2, baseY - 7, baseZ - 6), Blocks.SEA_LANTERN.defaultBlockState());
+        for (int yOff = -6; yOff <= -3; yOff++) {
+            overworld.setBlockAndUpdate(new BlockPos(ux - 1, baseY + yOff, baseZ - 3), Blocks.KELP_PLANT.defaultBlockState());
+            overworld.setBlockAndUpdate(new BlockPos(ux + 2, baseY + yOff, baseZ - 4), Blocks.KELP_PLANT.defaultBlockState());
+        }
+        overworld.setBlockAndUpdate(new BlockPos(ux, baseY - 6, baseZ - 2), Blocks.SEAGRASS.defaultBlockState());
+        overworld.setBlockAndUpdate(new BlockPos(ux + 1, baseY - 6, baseZ - 3), Blocks.SEAGRASS.defaultBlockState());
+
+        // Entities behind the player, on the same pad
+        fillSolid(overworld, baseX - 5, baseY - 1, baseZ + 2, baseX + 5, baseY, baseZ + 10, Blocks.SMOOTH_STONE.defaultBlockState());
+        fillAir(overworld, baseX - 5, baseY + 1, baseZ + 2, baseX + 5, baseY + 7, baseZ + 10);
+        String mob = " {NoAI:1b,Silent:1b,Rotation:[180f,0f]";
+        runServerCommand(server, "kill @e[type=!player]");
+        runServerCommand(server, "summon cow " + (baseX - 2.5) + " " + (baseY + 1) + " " + (baseZ + 6.5) + mob + "}");
+        runServerCommand(server, "summon sheep " + (baseX - 0.5) + " " + (baseY + 1) + " " + (baseZ + 6.5) + mob + "}");
+        runServerCommand(server, "summon armor_stand " + (baseX + 1.5) + " " + (baseY + 1) + " " + (baseZ + 6.5)
+                + " {Rotation:[180f,0f],ArmorItems:[{id:iron_boots,Count:1b},{id:iron_leggings,Count:1b},"
+                + "{id:diamond_chestplate,Count:1b,tag:{Enchantments:[{id:protection,lvl:1}]}},{id:golden_helmet,Count:1b}]}");
+        runServerCommand(server, "summon item " + (baseX + 3.5) + " " + (baseY + 1) + " " + (baseZ + 5.5)
+                + " {Item:{id:diamond,Count:1b},Age:-32768,PickupDelay:32767}");
+        overworld.setBlockAndUpdate(new BlockPos(baseX + 4, baseY + 1, baseZ + 7), Blocks.CHEST.defaultBlockState());
+        runServerCommand(server, "replaceitem entity @a weapon.mainhand diamond_sword");
+        runServerCommand(server, "replaceitem entity @a weapon.offhand torch");
+
+        // Nether cavern balcony
+        ServerLevel nether = server.getLevel(Level.NETHER);
+        if (nether != null) {
+            int[] nSite = findNetherCavern(nether);
+            netherX = nSite[0];
+            netherY = nSite[1];
+            netherZ = nSite[2];
+            fillSolid(nether, netherX - 2, netherY, netherZ - 2, netherX + 2, netherY, netherZ + 2, Blocks.OBSIDIAN.defaultBlockState());
+            fillAir(nether, netherX - 3, netherY + 1, netherZ - 8, netherX + 3, netherY + 5, netherZ + 3);
+            nether.setBlockAndUpdate(new BlockPos(netherX - 2, netherY + 1, netherZ - 2), Blocks.GLOWSTONE.defaultBlockState());
+            nether.setBlockAndUpdate(new BlockPos(netherX + 2, netherY + 1, netherZ - 2), Blocks.GLOWSTONE.defaultBlockState());
+            nether.setBlockAndUpdate(new BlockPos(netherX + 3, netherY + 3, netherZ - 9), Blocks.NETHERRACK.defaultBlockState());
+            nether.setBlockAndUpdate(new BlockPos(netherX + 2, netherY + 3, netherZ - 9), Blocks.LAVA.defaultBlockState());
+        }
+    }
+
+    private void prepareEndPlatform(IntegratedServer server) {
+        ServerLevel end = server.getLevel(Level.END);
+        if (end != null) {
+            fillSolid(end, 32, 70, 32, 36, 70, 36, Blocks.OBSIDIAN.defaultBlockState());
+            fillAir(end, 32, 71, 32, 36, 75, 36);
+            end.setBlockAndUpdate(new BlockPos(33, 71, 33), Blocks.TORCH.defaultBlockState());
+            end.setBlockAndUpdate(new BlockPos(35, 71, 35), Blocks.TORCH.defaultBlockState());
+        }
+    }
+
+    private int[] findOverworldSite(ServerLevel level) {
+        int[] fallback = null;
+        for (int radius = 0; radius <= 768; radius += 48) {
+            for (int dx = -radius; dx <= radius; dx += 48) {
+                for (int dz = -radius; dz <= radius; dz += 48) {
+                    if (Math.abs(dx) != radius && Math.abs(dz) != radius && radius != 0) {
+                        continue;
+                    }
+                    Biome biome = level.getBiome(new BlockPos(dx, 70, dz));
+                    int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx, dz);
+                    if (biome.getPrecipitation() == Biome.Precipitation.RAIN && y >= 64 && y <= 90) {
+                        if (fallback == null) {
+                            fallback = new int[]{dx, dz};
+                        }
+                        int y16 = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx, dz - 16);
+                        int y32 = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx, dz - 32);
+                        if (y16 <= y + 2 && y32 <= y + 4) {
+                            return new int[]{dx, dz};
+                        }
+                    }
+                }
+            }
+        }
+        return fallback != null ? fallback : new int[]{0, 0};
+    }
+
+    private int[] findNetherCavern(ServerLevel nether) {
+        int bestX = 0;
+        int bestY = 64;
+        int bestZ = 0;
+        int bestAir = -1;
+        int[] coords = {0, 48, -48, 96, -96};
+        int[] ys = {56, 66, 76};
+        for (int cx : coords) {
+            for (int cz : coords) {
+                for (int cy : ys) {
+                    int air = 0;
+                    for (int dx = -3; dx <= 3; dx++) {
+                        for (int dy = 1; dy <= 4; dy++) {
+                            for (int dz = -12; dz <= -1; dz++) {
+                                if (nether.isEmptyBlock(new BlockPos(cx + dx, cy + dy, cz + dz))) {
+                                    air++;
+                                }
+                            }
+                        }
+                    }
+                    if (air > bestAir) {
+                        bestAir = air;
+                        bestX = cx;
+                        bestY = cy;
+                        bestZ = cz;
+                    }
+                }
+            }
+        }
+        return new int[]{bestX, bestY, bestZ};
+    }
+
+    private void transition(Phase next) {
+        phase = next;
+        waitTicks = 0;
+        stepPrepared = false;
+    }
+
+    private boolean waitUntilChunksReady(Minecraft mc, int minTicks, int maxTicks) {
+        waitTicks++;
+        if (waitTicks < minTicks) {
+            return false;
+        }
+        return mc.levelRenderer.hasRenderedAllChunks() || waitTicks >= maxTicks;
+    }
+
+    private void capture(Minecraft mc, String fileName) throws IOException {
+        mc.options.tutorialStep = TutorialSteps.NONE;
+        mc.getToasts().clear();
+        RenderTarget target = mc.getMainRenderTarget();
+        File outFile = new File(outputDir, fileName);
+        try (NativeImage image = Screenshot.takeScreenshot(target.width, target.height, target)) {
+            image.writeToFile(outFile);
+        }
+        capturedScenes.add(fileName);
+        LOGGER.info("Captured M3 scene {} ({}x{}, glErrors={})",
+                fileName, target.width, target.height, GlCoreContext.get().getGlErrorCount());
+    }
+
+    private void fillSolid(ServerLevel level, int x0, int y0, int z0, int x1, int y1, int z1, BlockState state) {
+        for (int x = x0; x <= x1; x++) {
+            for (int y = y0; y <= y1; y++) {
+                for (int z = z0; z <= z1; z++) {
+                    level.setBlockAndUpdate(new BlockPos(x, y, z), state);
+                }
+            }
+        }
+    }
+
+    private void fillAir(ServerLevel level, int x0, int y0, int z0, int x1, int y1, int z1) {
+        fillSolid(level, x0, y0, z0, x1, y1, z1, Blocks.AIR.defaultBlockState());
+    }
+
+    private void teleportPlayer(Minecraft mc, net.minecraft.resources.ResourceKey<Level> dimension,
+                                double x, double y, double z, float yaw, float pitch) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) {
+            return;
+        }
+        String playerName = mc.player.getGameProfile().getName();
+        server.execute(() -> {
+            ServerLevel target = server.getLevel(dimension);
+            ServerPlayer sp = server.getPlayerList().getPlayerByName(playerName);
+            if (target != null && sp != null) {
+                sp.teleportTo(target, x, y, z, yaw, pitch);
+            }
+        });
+    }
+
+    private void snapClientLook(Minecraft mc, float yaw, float pitch) {
+        if (mc.player == null) {
+            return;
+        }
+        mc.player.yRot = yaw;
+        mc.player.yRotO = yaw;
+        mc.player.yHeadRot = yaw;
+        mc.player.yHeadRotO = yaw;
+        mc.player.xRot = pitch;
+        mc.player.xRotO = pitch;
+    }
+
+    private void runCommand(Minecraft mc, String command) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server != null) {
+            server.execute(() -> runServerCommand(server, command));
+        }
+    }
+
+    private void runServerCommand(IntegratedServer server, String command) {
+        server.getCommands().performCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+    }
+
+    private static int parseLeadingFps(String fpsString) {
+        if (fpsString == null || fpsString.isEmpty()) {
+            return -1;
+        }
+        int end = 0;
+        while (end < fpsString.length() && Character.isDigit(fpsString.charAt(end))) {
+            end++;
+        }
+        if (end == 0) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(fpsString.substring(0, end));
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
+    }
+
+    private void writeReport() throws IOException {
+        String json = String.format(Locale.ROOT,
+                "{\n"
+                        + "  \"minecraftVersion\": \"1.16.1\",\n"
+                        + "  \"lwjglVersion\": \"%s\",\n"
+                        + "  \"javaVersion\": \"%s\",\n"
+                        + "  \"glRenderer\": \"%s\",\n"
+                        + "  \"glVersion\": \"%s\",\n"
+                        + "  \"pupilRendererEnabled\": %b,\n"
+                        + "  \"glErrorCount\": %d,\n"
+                        + "  \"worldSeed\": %d,\n"
+                        + "  \"scenes\": [\n%s\n  ]\n"
+                        + "}\n",
+                escapeJson(Version.getVersion()),
+                escapeJson(System.getProperty("java.version", "unknown")),
+                escapeJson(GlUtil.getRenderer()),
+                escapeJson(GlUtil.getOpenGLVersion()),
+                CorneaRuntimeSettings.isPupilRendererEnabled(),
+                GlCoreContext.get().getGlErrorCount(),
+                WORLD_SEED,
+                String.join(",\n", sceneReports));
+        Files.write(new File(outputDir, "report.json").toPath(), json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r");
+    }
+
+    private static void deleteRecursive(File file) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteRecursive(child);
+            }
+        }
+        file.delete();
+    }
+}

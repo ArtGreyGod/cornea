@@ -3,7 +3,9 @@ package net.coderbot.iris.gl;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.coderbot.iris.vendored.joml.Vector3i;
+import dev.cornea.glcore.gl.GlCoreContext;
 import net.coderbot.iris.Iris;
+import net.coderbot.iris.gl.program.FixedFunctionUniforms;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBDirectStateAccess;
 import org.lwjgl.opengl.EXTShaderImageLoadStore;
@@ -29,6 +31,8 @@ public class IrisRenderSystem {
 	private static boolean supportsCompute;
 
 	public static void initRenderer() {
+		FixedFunctionUniforms.install();
+
 		if (GL.getCapabilities().OpenGL45) {
 			dsaState = new DSACore();
 			Iris.logger.info("OpenGL 4.5 detected, enabling DSA.");
@@ -268,14 +272,14 @@ public class IrisRenderSystem {
 		dsaState.bindTextureToUnit(unit, texture);
 	}
 
-	// These functions are deprecated and unavailable in the core profile.
+	// These functions are deprecated; cornea-glcore emulates the matrix stacks they use.
 
 	@Deprecated
 	public static void setupProjectionMatrix(float[] matrix) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
 		RenderSystem.matrixMode(GL11.GL_PROJECTION);
 		RenderSystem.pushMatrix();
-		GL20.glLoadMatrixf(matrix);
+		GlCoreContext.get().state().projection.loadMatrix(matrix);
 		RenderSystem.matrixMode(GL11.GL_MODELVIEW);
 	}
 

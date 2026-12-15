@@ -198,6 +198,11 @@ public class ProgramUniforms {
 				UniformType provided = uniformNames.get(name);
 				UniformType expected = getExpectedType(type);
 
+				if (name.startsWith("iris_ff")) {
+					// Managed by FixedFunctionUniforms.
+					continue;
+				}
+
 				if (provided == null && !name.startsWith("gl_")) {
 					String typeName = getTypeName(type);
 

@@ -251,7 +251,20 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 					this.init();
 				},
 				showOrHide
-			));
+			) {
+				// 1.16.1's ImageButton has no constructor that takes a tooltip.
+				@Override
+				public void renderButton(PoseStack poseStack, int mouseX, int mouseY, float delta) {
+					super.renderButton(poseStack, mouseX, mouseY, delta);
+
+					if (this.isHovered()) {
+						guiButtonHoverTimer += ShaderPackScreen.this.minecraft.getDeltaFrameTime();
+						if (guiButtonHoverTimer >= 10.0f) {
+							TOP_LAYER_RENDER_QUEUE.add(() -> ShaderPackScreen.this.renderTooltip(poseStack, showOrHide, mouseX, mouseY));
+						}
+					}
+				}
+			});
 		}
 
 		// NB: Don't let comment remain when exiting options screen
