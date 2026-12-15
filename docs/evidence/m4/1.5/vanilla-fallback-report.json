@@ -1,0 +1,218 @@
+{
+  "minecraftVersion": "1.16.1",
+  "lwjglVersion": "3.3.1 SNAPSHOT",
+  "javaVersion": "1.8.0_514",
+  "glRenderer": "Apple M4",
+  "glVersion": "4.1 Metal - 91.7",
+  "pupilRendererEnabled": false,
+  "glErrorCount": 0,
+  "worldSeed": 424242,
+  "features": {
+    "custom_uniforms": "pass",
+    "custom_uniform_functions": "pass",
+    "texture_3d_replaces_sampler": "pass",
+    "custom_texture_3d": "pass",
+    "custom_texture_rectangle": "pass",
+    "custom_texture_1d": "pass",
+    "shadow_composites": "pass",
+    "shadow_color_flip": "pass"
+  },
+  "scenes": [
+    {
+      "file": "cornea-feature-test_2_day.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 80,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_1_menu.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 56,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_2_day.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 58,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_3_sunset.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 59,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_4_night.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 62,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_5_rain.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 47,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_6_entities.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 54,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_7_underwater.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 63,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_8_nether.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 76,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "MakeUp-UltraFast-9.3h_9_end.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 73,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_1_menu.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 41,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_2_day.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 41,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_3_sunset.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 42,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_4_night.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 42,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_5_rain.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 40,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_6_entities.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 42,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_7_underwater.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 43,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_8_nether.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 52,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "BSL_v10.1.3_9_end.png",
+      "pipeline": "DeferredWorldRenderingPipeline",
+      "sodiumTerrainPipeline": true,
+      "fps": 51,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_1_menu.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 112,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_2_day.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 112,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_3_sunset.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 112,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_4_night.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 112,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_5_rain.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 110,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_6_entities.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 113,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_7_underwater.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 112,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_8_nether.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 112,
+      "glErrorsSoFar": 0
+    },
+    {
+      "file": "off_9_end.png",
+      "pipeline": "FixedFunctionWorldRenderingPipeline",
+      "sodiumTerrainPipeline": false,
+      "fps": 112,
+      "glErrorsSoFar": 0
+    }
+  ]
+}

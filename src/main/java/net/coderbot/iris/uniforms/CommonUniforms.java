@@ -129,7 +129,6 @@ public final class CommonUniforms {
 
 		uniforms
 			.uniform1b(PER_FRAME, "hideGUI", () -> client.options.hideGui)
-			.uniform1f(PER_FRAME, "eyeAltitude", () -> Objects.requireNonNull(client.getCameraEntity()).getEyeY())
 			.uniform1i(PER_FRAME, "isEyeInWater", CommonUniforms::isEyeInWater)
 			.uniform1b(PER_FRAME, "is_sneaking", () -> client.player != null && client.player.isCrouching())
 			.uniform1b(PER_FRAME, "is_sprinting", () -> client.player != null && client.player.isSprinting())

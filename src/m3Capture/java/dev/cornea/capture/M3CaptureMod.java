@@ -299,7 +299,8 @@ public final class M3CaptureMod implements ClientModInitializer {
         try (NativeImage image = NativeImage.read(Files.newInputStream(screenshot.toPath()))) {
             for (int i = 0; i < names.size(); i++) {
                 int x = (int) ((i % 16 + 0.5) * image.getWidth() / 16);
-                int y = (int) ((i / 16 + 0.5) * image.getHeight() / 9);
+                // Near the bottom of the tile: action bar messages cover the rest of the first row
+                int y = (int) ((i / 16 + 0.92) * image.getHeight() / 9);
                 int abgr = image.getPixelRGBA(x, y);
                 int red = abgr & 0xFF, green = abgr >> 8 & 0xFF, blue = abgr >> 16 & 0xFF;
                 String result = green > 200 && red < 50 ? "pass" : blue > 200 && red < 50 ? "unsupported" : "FAIL";
