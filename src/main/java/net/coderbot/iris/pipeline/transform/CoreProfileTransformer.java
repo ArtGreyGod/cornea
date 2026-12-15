@@ -290,9 +290,19 @@ public class CoreProfileTransformer {
 		}
 	}
 
+	private static int maxVersion = Integer.MAX_VALUE;
+
+	/**
+	 * @param version the newest GLSL version that the driver supports, for example 410
+	 */
+	public static void setMaxVersion(int version) {
+		maxVersion = version;
+	}
+
 	private static void upgradeVersion(TranslationUnit tree) {
 		VersionStatement statement = tree.getVersionStatement();
-		if (statement.version.number < 410) {
+		// Some packs ask for a newer version than they need. macOS doesn't go beyond 4.10, so just try it with that.
+		if (statement.version.number < 410 || statement.version.number > maxVersion) {
 			statement.version = Version.GLSL41;
 		}
 		statement.profile = Profile.CORE;

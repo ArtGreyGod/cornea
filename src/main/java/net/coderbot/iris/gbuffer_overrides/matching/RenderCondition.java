@@ -2,7 +2,6 @@ package net.coderbot.iris.gbuffer_overrides.matching;
 
 public enum RenderCondition {
 	DEFAULT,
-	LINES,
 	SKY,
 	TERRAIN_SOLID,
 	TERRAIN_CUTOUT,

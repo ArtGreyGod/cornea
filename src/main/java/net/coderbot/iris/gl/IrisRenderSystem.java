@@ -8,6 +8,7 @@ import net.coderbot.iris.Iris;
 import net.coderbot.iris.gl.program.FixedFunctionUniforms;
 import net.coderbot.iris.gl.sampler.GlSampler;
 import net.coderbot.iris.gl.sampler.SamplerLimits;
+import net.coderbot.iris.pipeline.transform.CoreProfileTransformer;
 import net.coderbot.iris.mixin.GlStateManagerAccessor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBDirectStateAccess;
@@ -63,6 +64,12 @@ public class IrisRenderSystem {
 		supportsCompute = supportsCompute();
 
 		samplers = new int[SamplerLimits.get().getMaxTextureUnits()];
+
+		// For example "4.10" or "4.60 NVIDIA"
+		String glslVersion = GL11C.glGetString(GL30C.GL_SHADING_LANGUAGE_VERSION);
+		if (glslVersion != null && glslVersion.matches("\\d\\.\\d\\d.*")) {
+			CoreProfileTransformer.setMaxVersion(Integer.parseInt(glslVersion.substring(0, 1) + glslVersion.substring(2, 4)));
+		}
 	}
 
 	public static void getIntegerv(int pname, int[] params) {

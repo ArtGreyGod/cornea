@@ -175,7 +175,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private InputAvailability inputs = new InputAvailability(false, false, false);
 	private SpecialCondition special = null;
 	private ShaderStorageBufferHolder shaderStorageBufferHolder;
-	private boolean showSSBOError = false;
+	private static ShaderPack lastPackWithWarning;
 	private final ShaderPack pack;
 	private final boolean frustumCulling;
 	private final boolean separateHardwareSamplers;
@@ -235,7 +235,6 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				this.shaderStorageBufferHolder.setupBuffers();
 			} else {
 				Iris.logger.fatal("Shader storage buffers/immutable buffer storage is not supported on this graphics card, however the shaderpack requested them? Let's hope it's not a problem.");
-				showSSBOError = true;
 			}
 		} else if (IrisRenderSystem.supportsSSBO()) {
 			for (int i = 0; i < Math.min(16, SamplerLimits.get().getMaxShaderStorageUnits()); i++) {
@@ -351,7 +350,6 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		// [(textured=false,lightmap=false), (textured=true,lightmap=false), (textured=true,lightmap=true)]
 		ProgramId[] ids = new ProgramId[] {
 				ProgramId.Basic, ProgramId.Textured, ProgramId.TexturedLit,
-				ProgramId.Line, null, null,
 				ProgramId.SkyBasic, ProgramId.SkyTextured, ProgramId.SkyTextured,
 				null, null, ProgramId.TerrainSolid,
 				null, null, ProgramId.TerrainCutout,
@@ -658,9 +656,9 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		switch (phase) {
 			case NONE:
 			case DEBUG:
-				return RenderCondition.DEFAULT;
 			case OUTLINE:
-				return RenderCondition.LINES;
+				// NB: gbuffers_line is meant for the quads that 1.17 and newer draw lines with, but these are real lines.
+				return RenderCondition.DEFAULT;
 			case PARTICLES:
 				return GbufferPrograms.isRenderingTranslucentParticles() ? RenderCondition.PARTICLES_TRANSLUCENT : RenderCondition.PARTICLES;
 			case SKY:
@@ -1378,11 +1376,10 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			throw new IllegalStateException("Called beginLevelRendering but level rendering appears to still be in progress?");
 		}
 
-		if (showSSBOError) {
-			showSSBOError = false;
-			if (Minecraft.getInstance().player != null) {
-				Minecraft.getInstance().player.displayClientMessage(new TranslatableComponent("iris.shaders.ssbofailure"), false);
-			}
+		if (!pack.getUnsupportedFeatures().isEmpty() && lastPackWithWarning != pack && Minecraft.getInstance().player != null) {
+			lastPackWithWarning = pack;
+			Minecraft.getInstance().player.displayClientMessage(new TranslatableComponent("iris.shaders.unsupportedfeatures",
+				String.join(", ", pack.getUnsupportedFeatures())), false);
 		}
 
 		updateNotifier.onNewFrame();

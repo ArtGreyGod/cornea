@@ -51,6 +51,11 @@ public enum FeatureFlags {
 		return WordUtils.capitalize(name().replace("_", " ").toLowerCase());
 	}
 
+	/** Whether the mod has this feature. The GPU might still not support it. */
+	public boolean isImplemented() {
+		return irisRequirement.getAsBoolean();
+	}
+
 	public boolean isUsable() {
 		return irisRequirement.getAsBoolean() && hardwareRequirement.getAsBoolean();
 	}
