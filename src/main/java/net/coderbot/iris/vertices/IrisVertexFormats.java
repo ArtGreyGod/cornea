@@ -7,18 +7,23 @@ import com.mojang.blaze3d.vertex.VertexFormatElement;
 
 public class IrisVertexFormats {
 	public static final VertexFormatElement ENTITY_ELEMENT;
+	public static final VertexFormatElement ENTITY_ID_ELEMENT;
 	public static final VertexFormatElement MID_TEXTURE_ELEMENT;
 	public static final VertexFormatElement TANGENT_ELEMENT;
 	public static final VertexFormatElement MID_BLOCK_ELEMENT;
+	public static final VertexFormatElement PADDING_SHORT;
 
 	public static final VertexFormat TERRAIN;
 	public static final VertexFormat ENTITY;
 
 	static {
 		ENTITY_ELEMENT = new VertexFormatElement(11, VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.GENERIC, 2);
+		// Upstream reuses location 11. It has its own here, so that programs can tell it apart from mc_Entity.
+		ENTITY_ID_ELEMENT = new VertexFormatElement(10, VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.GENERIC, 3);
 		MID_TEXTURE_ELEMENT = new VertexFormatElement(12, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, 2);
 		TANGENT_ELEMENT = new VertexFormatElement(13, VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.GENERIC, 4);
 		MID_BLOCK_ELEMENT = new VertexFormatElement(14, VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.GENERIC, 3);
+		PADDING_SHORT = new VertexFormatElement(0, VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.PADDING, 1);
 
 		ImmutableList.Builder<VertexFormatElement> terrainElements = ImmutableList.builder();
 		ImmutableList.Builder<VertexFormatElement> entityElements = ImmutableList.builder();
@@ -42,8 +47,10 @@ public class IrisVertexFormats {
 		entityElements.add(DefaultVertexFormat.ELEMENT_UV2); // 32
 		entityElements.add(DefaultVertexFormat.ELEMENT_NORMAL); // 35
 		entityElements.add(DefaultVertexFormat.ELEMENT_PADDING); // 36
-		entityElements.add(MID_TEXTURE_ELEMENT); // 44
-		entityElements.add(TANGENT_ELEMENT); // 48
+		entityElements.add(ENTITY_ID_ELEMENT); // 42
+		entityElements.add(MID_TEXTURE_ELEMENT); // 50
+		entityElements.add(TANGENT_ELEMENT); // 54
+		entityElements.add(PADDING_SHORT); // 56
 
 		TERRAIN = new VertexFormat(terrainElements.build());
 		ENTITY = new VertexFormat(entityElements.build());

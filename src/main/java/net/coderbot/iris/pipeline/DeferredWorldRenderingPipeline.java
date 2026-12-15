@@ -11,16 +11,29 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.block_rendering.BlockMaterialMapping;
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
+import net.coderbot.iris.features.FeatureFlags;
 import net.coderbot.iris.gbuffer_overrides.matching.InputAvailability;
 import net.coderbot.iris.gbuffer_overrides.matching.ProgramTable;
 import net.coderbot.iris.gbuffer_overrides.matching.RenderCondition;
 import net.coderbot.iris.gbuffer_overrides.matching.SpecialCondition;
 import net.coderbot.iris.gbuffer_overrides.state.RenderTargetStateListener;
+import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.blending.AlphaTestOverride;
 import net.coderbot.iris.gl.blending.BlendModeOverride;
 import net.coderbot.iris.gl.blending.BufferBlendOverride;
-import net.coderbot.iris.gl.IrisRenderSystem;
+import net.coderbot.iris.gl.buffer.ShaderStorageBufferHolder;
 import net.coderbot.iris.gl.framebuffer.GlFramebuffer;
+import net.coderbot.iris.gl.image.GlImage;
+import net.coderbot.iris.gl.sampler.SamplerLimits;
+import net.coderbot.iris.colorspace.ColorSpace;
+import net.coderbot.iris.colorspace.ColorSpaceComputeConverter;
+import net.coderbot.iris.colorspace.ColorSpaceConverter;
+import net.coderbot.iris.colorspace.ColorSpaceFragmentConverter;
+import net.coderbot.iris.gui.option.IrisVideoSettings;
+import net.coderbot.iris.layer.GbufferPrograms;
+import net.coderbot.iris.shaderpack.ImageInformation;
+import net.coderbot.iris.shaderpack.ShaderPack;
+import org.lwjgl.opengl.ARBClearTexture;
 import net.coderbot.iris.gl.program.ComputeProgram;
 import net.coderbot.iris.gl.program.Program;
 import net.coderbot.iris.gl.program.ProgramBuilder;
@@ -74,16 +87,21 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL21C;
 import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL43C;
 
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -156,6 +174,19 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private boolean isRenderingShadow = false;
 	private InputAvailability inputs = new InputAvailability(false, false, false);
 	private SpecialCondition special = null;
+	private ShaderStorageBufferHolder shaderStorageBufferHolder;
+	private boolean showSSBOError = false;
+	private final ShaderPack pack;
+	private final boolean frustumCulling;
+	private final boolean separateHardwareSamplers;
+	private final Set<GlImage> customImages;
+	private final GlImage[] clearImages;
+	private final CompositeRenderer beginRenderer;
+	private final ComputeProgram[] setup;
+	/** Null if the pack does its own color correction. */
+	@Nullable
+	private final ColorSpaceConverter colorSpaceConverter;
+	private ColorSpace currentColorSpace;
 
 	private boolean shouldBindPBR;
 	private int currentNormalTexture;
@@ -177,6 +208,9 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		this.allowConcurrentCompute = programs.getPackDirectives().getConcurrentCompute();
 		this.shouldRenderPrepareBeforeShadow = programs.getPackDirectives().isPrepareBeforeShadow();
 		this.oldLighting = programs.getPackDirectives().isOldLighting();
+		this.frustumCulling = programs.getPackDirectives().shouldUseFrustumCulling();
+		this.pack = programs.getPack();
+		this.separateHardwareSamplers = pack.hasFeature(FeatureFlags.SEPARATE_HARDWARE_SAMPLERS);
 		this.updateNotifier = new FrameUpdateNotifier();
 		this.customTextureMap = programs.getPackDirectives().getTextureMap();
 
@@ -187,14 +221,41 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		);
 
 		this.particleRenderingSettings = programs.getPackDirectives().getParticleRenderingSettings().orElseGet(() -> {
-			if (programs.getDeferred().length > 0) {
+			if (programs.getDeferred().length > 0 && !programs.getPackDirectives().shouldUseSeparateEntityDraws()) {
 				return ParticleRenderingSettings.AFTER;
 			} else {
 				return ParticleRenderingSettings.MIXED;
 			}
 		});
 
+		if (!programs.getPackDirectives().getBufferObjects().isEmpty()) {
+			if (IrisRenderSystem.supportsSSBO()) {
+				this.shaderStorageBufferHolder = new ShaderStorageBufferHolder(programs.getPackDirectives().getBufferObjects());
+
+				this.shaderStorageBufferHolder.setupBuffers();
+			} else {
+				Iris.logger.fatal("Shader storage buffers/immutable buffer storage is not supported on this graphics card, however the shaderpack requested them? Let's hope it's not a problem.");
+				showSSBOError = true;
+			}
+		} else if (IrisRenderSystem.supportsSSBO()) {
+			for (int i = 0; i < Math.min(16, SamplerLimits.get().getMaxShaderStorageUnits()); i++) {
+				IrisRenderSystem.bindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, i, 0);
+			}
+		}
+
 		RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
+
+		this.customImages = new HashSet<>();
+		if (IrisRenderSystem.supportsImageLoadStore()) {
+			for (ImageInformation information : programs.getPack().getIrisCustomImages()) {
+				if (information.isRelative()) {
+					customImages.add(new GlImage.Relative(information.name(), information.samplerName(), information.format(), information.internalTextureFormat(), information.type(), information.clear(), information.relativeWidth(), information.relativeHeight(), mainTarget.width, mainTarget.height));
+				} else {
+					customImages.add(new GlImage(information.name(), information.samplerName(), information.target(), information.format(), information.internalTextureFormat(), information.type(), information.clear(), information.width(), information.height(), information.depth()));
+				}
+			}
+		}
+		this.clearImages = customImages.stream().filter(GlImage::shouldClear).toArray(GlImage[]::new);
 
 		int depthTextureId = mainTarget.depthBufferId;
 		int internalFormat = TextureInfoCache.INSTANCE.getInfo(depthTextureId).getInternalFormat();
@@ -225,9 +286,11 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		BlockRenderingSettings.INSTANCE.setBlockTypeIds(BlockMaterialMapping.createBlockTypeMap(programs.getPack().getIdMap().getBlockRenderTypeMap()));
 
 		BlockRenderingSettings.INSTANCE.setEntityIds(programs.getPack().getIdMap().getEntityIdMap());
+		BlockRenderingSettings.INSTANCE.setItemIds(programs.getPack().getIdMap().getItemIdMap());
 		BlockRenderingSettings.INSTANCE.setAmbientOcclusionLevel(programs.getPackDirectives().getAmbientOcclusionLevel());
 		BlockRenderingSettings.INSTANCE.setDisableDirectionalShading(shouldDisableDirectionalShading());
 		BlockRenderingSettings.INSTANCE.setUseSeparateAo(programs.getPackDirectives().shouldUseSeparateAo());
+		BlockRenderingSettings.INSTANCE.setSeparateEntityDraws(programs.getPackDirectives().shouldUseSeparateEntityDraws());
 		BlockRenderingSettings.INSTANCE.setUseExtendedVertexFormat(true);
 
 		// Don't clobber anything in texture unit 0. It probably won't cause issues, but we're just being cautious here.
@@ -239,8 +302,6 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		GlStateManager._activeTexture(GL20C.GL_TEXTURE0);
 
-		this.flippedBeforeShadow = ImmutableSet.of();
-
 		BufferFlipper flipper = new BufferFlipper();
 
 		this.centerDepthSampler = new CenterDepthSampler(() -> getRenderTargets().getDepthTexture(), programs.getPackDirectives().getCenterDepthHalfLife());
@@ -249,24 +310,31 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		this.shadowTargetsSupplier = () -> {
 			if (shadowRenderTargets == null) {
-				this.shadowRenderTargets = new ShadowRenderTargets(shadowMapResolution, shadowDirectives);
+				this.shadowRenderTargets = new ShadowRenderTargets(this, shadowMapResolution, shadowDirectives);
 			}
 
 			return shadowRenderTargets;
 		};
 
-		PatchedShaderPrinter.resetPrintState();
+		ShaderPrinter.resetPrintState();
+
+		this.beginRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getBegin(), programs.getBeginCompute(), renderTargets,
+				customTextureManager.getNoiseTexture(), updateNotifier, centerDepthSampler, flipper, shadowTargetsSupplier,
+			TextureStage.BEGIN, customTextureManager.getCustomTextureIdMap(TextureStage.BEGIN),
+			customTextureManager.getIrisCustomTextures(), customImages, programs.getPackDirectives().getExplicitFlips("begin_pre"), customUniforms);
+
+		flippedBeforeShadow = flipper.snapshot();
 
 		this.prepareRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getPrepare(), programs.getPrepareCompute(), renderTargets,
 				customTextureManager.getNoiseTexture(), updateNotifier, centerDepthSampler, flipper, shadowTargetsSupplier,
 			TextureStage.PREPARE, customTextureManager.getCustomTextureIdMap(TextureStage.PREPARE),
-			customTextureManager.getIrisCustomTextures(), programs.getPackDirectives().getExplicitFlips("prepare_pre"), customUniforms);
+			customTextureManager.getIrisCustomTextures(), customImages, programs.getPackDirectives().getExplicitFlips("prepare_pre"), customUniforms);
 
 		flippedAfterPrepare = flipper.snapshot();
 
 		this.deferredRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getDeferred(), programs.getDeferredCompute(), renderTargets,
 				customTextureManager.getNoiseTexture(), updateNotifier, centerDepthSampler, flipper, shadowTargetsSupplier,
-			TextureStage.DEFERRED, customTextureManager.getCustomTextureIdMap(TextureStage.DEFERRED), customTextureManager.getIrisCustomTextures(),
+			TextureStage.DEFERRED, customTextureManager.getCustomTextureIdMap(TextureStage.DEFERRED), customTextureManager.getIrisCustomTextures(), customImages,
 				programs.getPackDirectives().getExplicitFlips("deferred_pre"), customUniforms);
 
 		flippedAfterTranslucent = flipper.snapshot();
@@ -274,24 +342,29 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		this.compositeRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getComposite(), programs.getCompositeCompute(), renderTargets,
 				customTextureManager.getNoiseTexture(), updateNotifier, centerDepthSampler, flipper, shadowTargetsSupplier,
 			TextureStage.COMPOSITE_AND_FINAL, customTextureManager.getCustomTextureIdMap(TextureStage.COMPOSITE_AND_FINAL),
-			customTextureManager.getIrisCustomTextures(), programs.getPackDirectives().getExplicitFlips("composite_pre"), customUniforms);
+			customTextureManager.getIrisCustomTextures(), customImages, programs.getPackDirectives().getExplicitFlips("composite_pre"), customUniforms);
 		this.finalPassRenderer = new FinalPassRenderer(this, programs, renderTargets, customTextureManager.getNoiseTexture(), updateNotifier, flipper.snapshot(),
 				centerDepthSampler, shadowTargetsSupplier,
-				customTextureManager.getCustomTextureIdMap(TextureStage.COMPOSITE_AND_FINAL), customTextureManager.getIrisCustomTextures(),
-				this.compositeRenderer.getFlippedAtLeastOnceFinal(), customUniforms);
+				customTextureManager.getCustomTextureIdMap(TextureStage.COMPOSITE_AND_FINAL), customTextureManager.getIrisCustomTextures(), customImages,
+			this.compositeRenderer.getFlippedAtLeastOnceFinal(), customUniforms);
 
 		// [(textured=false,lightmap=false), (textured=true,lightmap=false), (textured=true,lightmap=true)]
 		ProgramId[] ids = new ProgramId[] {
 				ProgramId.Basic, ProgramId.Textured, ProgramId.TexturedLit,
+				ProgramId.Line, null, null,
 				ProgramId.SkyBasic, ProgramId.SkyTextured, ProgramId.SkyTextured,
-				null, null, ProgramId.Terrain,
+				null, null, ProgramId.TerrainSolid,
+				null, null, ProgramId.TerrainCutout,
 				null, null, ProgramId.Water,
 				null, ProgramId.Clouds, ProgramId.Clouds,
 				null, ProgramId.DamagedBlock, ProgramId.DamagedBlock,
 				ProgramId.Block, ProgramId.Block, ProgramId.Block,
+				ProgramId.BlockTrans, ProgramId.BlockTrans, ProgramId.BlockTrans,
 				ProgramId.BeaconBeam, ProgramId.BeaconBeam, ProgramId.BeaconBeam,
 				ProgramId.Entities, ProgramId.Entities, ProgramId.Entities,
 				ProgramId.EntitiesTrans, ProgramId.EntitiesTrans, ProgramId.EntitiesTrans,
+				null, ProgramId.Particles, ProgramId.Particles,
+				null, ProgramId.ParticlesTrans, ProgramId.ParticlesTrans,
 				null, ProgramId.ArmorGlint, ProgramId.ArmorGlint,
 				null, ProgramId.SpiderEyes, ProgramId.SpiderEyes,
 				ProgramId.Hand, ProgramId.Hand, ProgramId.Hand,
@@ -361,7 +434,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		});
 
 		if (shadowRenderTargets == null && shadowDirectives.isShadowEnabled() == OptionalBoolean.TRUE) {
-			shadowRenderTargets = new ShadowRenderTargets(shadowMapResolution, shadowDirectives);
+			shadowRenderTargets = new ShadowRenderTargets(this, shadowMapResolution, shadowDirectives);
 		}
 
 		if (shadowRenderTargets != null) {
@@ -372,9 +445,9 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				Program shadowProgram = table.match(RenderCondition.SHADOW, new InputAvailability(true, true, true)).getProgram();
 
 				this.shadowCompositeRenderer = new ShadowCompositeRenderer(this, programs.getPackDirectives(), programs.getShadowComposite(), programs.getShadowCompCompute(), this.shadowRenderTargets, customTextureManager.getNoiseTexture(), updateNotifier,
-					customTextureManager.getCustomTextureIdMap(TextureStage.SHADOWCOMP), programs.getPackDirectives().getExplicitFlips("shadowcomp_pre"), customTextureManager.getIrisCustomTextures(), customUniforms);
+					customTextureManager.getCustomTextureIdMap(TextureStage.SHADOWCOMP), customImages, programs.getPackDirectives().getExplicitFlips("shadowcomp_pre"), customTextureManager.getIrisCustomTextures(), customUniforms);
 				this.shadowRenderer = new ShadowRenderer(programs.getShadow().orElse(null),
-					programs.getPackDirectives(), shadowRenderTargets, customUniforms);
+					programs.getPackDirectives(), shadowRenderTargets, customUniforms, separateHardwareSamplers);
 				shadowRenderer.setUsesImages(shadowProgram != null && shadowProgram.getActiveImages() > 0);
 			} else {
 				shadowCompositeRenderer = null;
@@ -406,9 +479,10 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			IrisSamplers.addLevelSamplers(customTextureSamplerInterceptor, this, whitePixel, new InputAvailability(true, true, false));
 			IrisSamplers.addWorldDepthSamplers(customTextureSamplerInterceptor, renderTargets);
 			IrisSamplers.addNoiseSampler(customTextureSamplerInterceptor, customTextureManager.getNoiseTexture());
+			IrisSamplers.addCustomImages(customTextureSamplerInterceptor, customImages);
 
 			if (IrisSamplers.hasShadowSamplers(customTextureSamplerInterceptor)) {
-				IrisSamplers.addShadowSamplers(customTextureSamplerInterceptor, Objects.requireNonNull(shadowRenderTargets), null);
+				IrisSamplers.addShadowSamplers(customTextureSamplerInterceptor, Objects.requireNonNull(shadowRenderTargets), null, separateHardwareSamplers);
 			}
 
 			return builder.build();
@@ -418,6 +492,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			ProgramImages.Builder builder = ProgramImages.builder(programId);
 
 			IrisImages.addRenderTargetImages(builder, flipped, renderTargets);
+			IrisImages.addCustomImages(builder, customImages);
 
 			if (IrisImages.hasShadowImages(builder)) {
 				IrisImages.addShadowColorImages(builder, Objects.requireNonNull(shadowRenderTargets), null);
@@ -430,15 +505,16 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			ProgramSamplers.Builder builder = ProgramSamplers.builder(programId, IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS);
 			ProgramSamplers.CustomTextureSamplerInterceptor customTextureSamplerInterceptor = ProgramSamplers.customTextureSamplerInterceptor(builder, customTextureManager.getCustomTextureIdMap(TextureStage.GBUFFERS_AND_SHADOW));
 
-			IrisSamplers.addRenderTargetSamplers(customTextureSamplerInterceptor, () -> flippedAfterPrepare, renderTargets, false);
+			IrisSamplers.addRenderTargetSamplers(customTextureSamplerInterceptor, () -> shouldRenderPrepareBeforeShadow ? flippedAfterPrepare : flippedBeforeShadow, renderTargets, false);
 			IrisSamplers.addCustomTextures(builder, customTextureManager.getIrisCustomTextures());
 			IrisSamplers.addLevelSamplers(customTextureSamplerInterceptor, this, whitePixel, new InputAvailability(true, true, false));
 			IrisSamplers.addNoiseSampler(customTextureSamplerInterceptor, customTextureManager.getNoiseTexture());
+			IrisSamplers.addCustomImages(customTextureSamplerInterceptor, customImages);
 
 			// Only initialize these samplers if the shadow map renderer exists.
 			// Otherwise, this program shouldn't be used at all?
 			if (IrisSamplers.hasShadowSamplers(customTextureSamplerInterceptor)) {
-				IrisSamplers.addShadowSamplers(customTextureSamplerInterceptor, Objects.requireNonNull(shadowRenderTargets), null);
+				IrisSamplers.addShadowSamplers(customTextureSamplerInterceptor, Objects.requireNonNull(shadowRenderTargets), null, separateHardwareSamplers);
 			}
 
 			return builder.build();
@@ -447,7 +523,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		IntFunction<ProgramImages> createShadowTerrainImages = (programId) -> {
 			ProgramImages.Builder builder = ProgramImages.builder(programId);
 
-			IrisImages.addRenderTargetImages(builder, () -> flippedAfterPrepare, renderTargets);
+			IrisImages.addRenderTargetImages(builder, () -> shouldRenderPrepareBeforeShadow ? flippedAfterPrepare : flippedBeforeShadow, renderTargets);
+			IrisImages.addCustomImages(builder, customImages);
 
 			if (IrisImages.hasShadowImages(builder)) {
 				IrisImages.addShadowColorImages(builder, Objects.requireNonNull(shadowRenderTargets), null);
@@ -460,8 +537,29 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			shadowRenderer == null ? null : createShadowTerrainSamplers, createTerrainImages,
 			shadowRenderer == null ? null : createShadowTerrainImages, customUniforms);
 
+		this.setup = createSetupComputes(programs.getSetup(), programs);
+
 		// Pupil's chunk programs are created later, but they come from the same sources as programs that exist already.
 		this.customUniforms.optimise();
+
+		currentColorSpace = IrisVideoSettings.colorSpace;
+		if (programs.getPackDirectives().supportsColorCorrection()) {
+			colorSpaceConverter = null;
+		} else if (IrisRenderSystem.supportsCompute()) {
+			colorSpaceConverter = new ColorSpaceComputeConverter(mainTarget.width, mainTarget.height, currentColorSpace);
+		} else {
+			colorSpaceConverter = new ColorSpaceFragmentConverter(mainTarget.width, mainTarget.height, currentColorSpace);
+		}
+
+		if (Arrays.stream(setup).anyMatch(Objects::nonNull)) {
+			// The setup programs may write to the render targets, so clear them before and not after.
+			Vector3d fogColor = CapturedRenderingState.INSTANCE.getFogColor();
+			Vector4f clearColor = new Vector4f((float) fogColor.x, (float) fogColor.y, (float) fogColor.z, 1.0F);
+
+			renderTargets.onFullClear();
+			clearPassesFull.forEach(clearPass -> clearPass.execute(clearColor));
+			runSetupComputes();
+		}
 	}
 
 	private RenderTargets getRenderTargets() {
@@ -485,6 +583,11 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	@Override
 	public boolean shouldDisableDirectionalShading() {
 		return !oldLighting;
+	}
+
+	@Override
+	public boolean shouldDisableFrustumCulling() {
+		return !frustumCulling;
 	}
 
 	@Override
@@ -528,6 +631,11 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	}
 
 	@Override
+	public boolean hasFeature(FeatureFlags flag) {
+		return pack.hasFeature(flag);
+	}
+
+	@Override
 	public float getSunPathRotation() {
 		return sunPathRotation;
 	}
@@ -549,10 +657,12 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		switch (phase) {
 			case NONE:
-			case OUTLINE:
 			case DEBUG:
-			case PARTICLES:
 				return RenderCondition.DEFAULT;
+			case OUTLINE:
+				return RenderCondition.LINES;
+			case PARTICLES:
+				return GbufferPrograms.isRenderingTranslucentParticles() ? RenderCondition.PARTICLES_TRANSLUCENT : RenderCondition.PARTICLES;
 			case SKY:
 			case SUNSET:
 			case CUSTOM_SKY:
@@ -562,17 +672,18 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			case VOID:
 				return RenderCondition.SKY;
 			case TERRAIN_SOLID:
+				return RenderCondition.TERRAIN_SOLID;
 			case TERRAIN_CUTOUT:
 			case TERRAIN_CUTOUT_MIPPED:
-				return RenderCondition.TERRAIN_OPAQUE;
+				return RenderCondition.TERRAIN_CUTOUT;
 			case ENTITIES:
-				if (GlStateManagerAccessor.getBLEND().srcRgb == GlStateManager.SourceFactor.SRC_ALPHA.value && GlStateManagerAccessor.getBLEND().dstRgb == GlStateManager.SourceFactor.ONE_MINUS_SRC_ALPHA.value && GlStateManagerAccessor.getBLEND().srcAlpha == GlStateManager.SourceFactor.ONE.value && GlStateManagerAccessor.getBLEND().dstAlpha == GlStateManager.SourceFactor.ONE_MINUS_SRC_ALPHA.value) {
+				if (isTranslucentBlending()) {
 					return RenderCondition.ENTITIES_TRANSLUCENT;
 				} else {
 					return RenderCondition.ENTITIES;
 				}
 			case BLOCK_ENTITIES:
-				return RenderCondition.BLOCK_ENTITIES;
+				return isTranslucentBlending() ? RenderCondition.BLOCK_ENTITIES_TRANSLUCENT : RenderCondition.BLOCK_ENTITIES;
 			case DESTROY:
 				return RenderCondition.DESTROY;
 			case HAND_SOLID:
@@ -591,6 +702,13 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			default:
 				throw new IllegalStateException("Unknown render phase " + phase);
 		}
+	}
+
+	private static boolean isTranslucentBlending() {
+		return GlStateManagerAccessor.getBLEND().srcRgb == GlStateManager.SourceFactor.SRC_ALPHA.value
+			&& GlStateManagerAccessor.getBLEND().dstRgb == GlStateManager.SourceFactor.ONE_MINUS_SRC_ALPHA.value
+			&& GlStateManagerAccessor.getBLEND().srcAlpha == GlStateManager.SourceFactor.ONE.value
+			&& GlStateManagerAccessor.getBLEND().dstAlpha == GlStateManager.SourceFactor.ONE_MINUS_SRC_ALPHA.value;
 	}
 
 	private void matchPass() {
@@ -648,7 +766,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		String geometry = transformed.get(PatchShaderType.GEOMETRY);
 		String fragment = transformed.get(PatchShaderType.FRAGMENT);
 
-		PatchedShaderPrinter.debugPatchedShaders(source.getName(), vertex, geometry, fragment);
+		ShaderPrinter.printProgram(source.getName()).addSources(transformed).print();
 
 		ProgramBuilder builder = ProgramBuilder.begin(source.getName(), vertex, geometry, fragment,
 			IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS);
@@ -679,6 +797,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		IrisSamplers.addRenderTargetSamplers(customTextureSamplerInterceptor, flipped, renderTargets, false);
 		IrisSamplers.addCustomTextures(builder, customTextureManager.getIrisCustomTextures());
 		IrisImages.addRenderTargetImages(builder, flipped, renderTargets);
+		IrisImages.addCustomImages(builder, customImages);
+		IrisSamplers.addCustomImages(customTextureSamplerInterceptor, customImages);
 
 		if (!shouldBindPBR) {
 			shouldBindPBR = IrisSamplers.hasPBRSamplers(customTextureSamplerInterceptor);
@@ -698,7 +818,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			}
 
 			if (shadowRenderTargets != null) {
-				IrisSamplers.addShadowSamplers(customTextureSamplerInterceptor, shadowRenderTargets, null);
+				IrisSamplers.addShadowSamplers(customTextureSamplerInterceptor, shadowRenderTargets, null, separateHardwareSamplers);
 				IrisImages.addShadowColorImages(builder, shadowRenderTargets, null);
 			}
 		}
@@ -872,9 +992,16 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		// Destroy the composite rendering pipeline
 		//
 		// This destroys all the loaded composite programs as well.
+		beginRenderer.destroy();
+		prepareRenderer.destroy();
 		compositeRenderer.destroy();
 		deferredRenderer.destroy();
 		finalPassRenderer.destroy();
+		if (shadowCompositeRenderer != null) {
+			shadowCompositeRenderer.destroy();
+		}
+		destroyComputes(setup);
+		destroyComputes(shadowComputes);
 		centerDepthSampler.destroy();
 
 		horizonRenderer.destroy();
@@ -898,7 +1025,14 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		// Destroy custom textures and the static samplers (normals, specular, and noise)
 		customTextureManager.destroy();
+		customImages.forEach(GlImage::destroy);
+		IrisRenderSystem.unbindAllSamplers();
 		whitePixel.releaseId();
+
+		if (shaderStorageBufferHolder != null) {
+			// Destroy shader storage buffer objects
+			shaderStorageBufferHolder.destroyBuffers();
+		}
 	}
 
 	private static void destroyPasses(ProgramTable<Pass> table) {
@@ -922,6 +1056,10 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		// Make sure we're using texture unit 0 for this.
 		RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
 		Vector4f emptyClearColor = new Vector4f(1.0F);
+
+		for (GlImage image : clearImages) {
+			ARBClearTexture.glClearTexImage(image.getId(), 0, image.getFormat().getGlFormat(), image.getPixelType().getGlFormat(), (int[]) null);
+		}
 
 		if (shadowRenderTargets != null) {
 			if (packDirectives.getShadowDirectives().isShadowEnabled() == OptionalBoolean.FALSE) {
@@ -970,10 +1108,12 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			main.height, depthBufferFormat, packDirectives);
 
 		if (changed) {
+			beginRenderer.recalculateSizes();
 			prepareRenderer.recalculateSizes();
 			deferredRenderer.recalculateSizes();
 			compositeRenderer.recalculateSizes();
 			finalPassRenderer.recalculateSwapPassSize();
+			customImages.forEach(image -> image.updateNewSize(main.width, main.height));
 
 			this.clearPassesFull.forEach(clearPass -> renderTargets.destroyFramebuffer(clearPass.getFramebuffer()));
 			this.clearPasses.forEach(clearPass -> renderTargets.destroyFramebuffer(clearPass.getFramebuffer()));
@@ -982,6 +1122,11 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				packDirectives.getRenderTargetDirectives());
 			this.clearPasses = ClearPassCreator.createClearPasses(renderTargets, false,
 				packDirectives.getRenderTargetDirectives());
+		}
+
+		if (colorSpaceConverter != null && (changed || IrisVideoSettings.colorSpace != currentColorSpace)) {
+			currentColorSpace = IrisVideoSettings.colorSpace;
+			colorSpaceConverter.rebuildProgram(main.width, main.height, currentColorSpace);
 		}
 
 		final ImmutableList<ClearPass> passes;
@@ -1003,63 +1148,111 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			clearPass.execute(fogColor);
 		}
 
+		if (changed) {
+			runSetupComputes();
+		}
+
 		// Reset framebuffer and viewport
 		Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
 	}
 
 	private ComputeProgram[] createShadowComputes(ComputeSource[] compute, ProgramSet programSet) {
+		return createComputes(compute, programSet, TextureStage.GBUFFERS_AND_SHADOW, () -> flippedBeforeShadow);
+	}
+
+	private ComputeProgram[] createSetupComputes(ComputeSource[] compute, ProgramSet programSet) {
+		return createComputes(compute, programSet, TextureStage.SETUP, ImmutableSet::of);
+	}
+
+	private ComputeProgram[] createComputes(ComputeSource[] compute, ProgramSet programSet, TextureStage textureStage,
+											Supplier<ImmutableSet<Integer>> flipped) {
+		boolean isSetup = textureStage == TextureStage.SETUP;
+
 		ComputeProgram[] programs = new ComputeProgram[compute.length];
 		for (int i = 0; i < programs.length; i++) {
 			ComputeSource source = compute[i];
 			if (source == null || !source.getSource().isPresent() || !IrisRenderSystem.supportsCompute()) {
 				continue;
+			}
+
+			ProgramBuilder builder;
+
+			try {
+				String transformed = TransformPatcher.patchCompute(source.getSource().orElse(null), textureStage, getTextureMap());
+
+				ShaderPrinter.printProgram(source.getName()).addSource(PatchShaderType.COMPUTE, transformed).print();
+
+				builder = ProgramBuilder.beginCompute(source.getName(), transformed,
+					isSetup ? IrisSamplers.COMPOSITE_RESERVED_TEXTURE_UNITS : IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS);
+			} catch (RuntimeException e) {
+				// TODO: Better error handling
+				throw new RuntimeException("Shader compilation failed for compute " + source.getName() + "!", e);
+			}
+
+			CommonUniforms.addCommonUniforms(builder, programSet.getPack().getIdMap(), programSet.getPackDirectives(), updateNotifier);
+			this.customUniforms.assignTo(builder);
+
+			ProgramSamplers.CustomTextureSamplerInterceptor customTextureSamplerInterceptor =
+				ProgramSamplers.customTextureSamplerInterceptor(builder,
+					customTextureManager.getCustomTextureIdMap(textureStage));
+
+			IrisSamplers.addRenderTargetSamplers(customTextureSamplerInterceptor, flipped, renderTargets, isSetup);
+			IrisSamplers.addCustomTextures(builder, customTextureManager.getIrisCustomTextures());
+			IrisSamplers.addCustomImages(customTextureSamplerInterceptor, customImages);
+			IrisImages.addRenderTargetImages(builder, flipped, renderTargets);
+			IrisImages.addCustomImages(builder, customImages);
+
+			if (isSetup) {
+				IrisSamplers.addCompositeSamplers(customTextureSamplerInterceptor, renderTargets);
 			} else {
-				ProgramBuilder builder;
-
-				try {
-					builder = ProgramBuilder.beginCompute(source.getName(), TransformPatcher.patchCompute(source.getSource().orElse(null), TextureStage.GBUFFERS_AND_SHADOW, getTextureMap()), IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS);
-				} catch (RuntimeException e) {
-					// TODO: Better error handling
-					throw new RuntimeException("Shader compilation failed!", e);
-				}
-
-				CommonUniforms.addCommonUniforms(builder, programSet.getPack().getIdMap(), programSet.getPackDirectives(), updateNotifier);
-				this.customUniforms.assignTo(builder);
-
-				Supplier<ImmutableSet<Integer>> flipped;
-
-				flipped = () -> flippedBeforeShadow;
-
-				TextureStage textureStage = TextureStage.GBUFFERS_AND_SHADOW;
-
-				ProgramSamplers.CustomTextureSamplerInterceptor customTextureSamplerInterceptor =
-					ProgramSamplers.customTextureSamplerInterceptor(builder,
-						customTextureManager.getCustomTextureIdMap(textureStage));
-
-				IrisSamplers.addRenderTargetSamplers(customTextureSamplerInterceptor, flipped, renderTargets, false);
-				IrisSamplers.addCustomTextures(builder, customTextureManager.getIrisCustomTextures());
-				IrisImages.addRenderTargetImages(builder, flipped, renderTargets);
-
 				IrisSamplers.addLevelSamplers(customTextureSamplerInterceptor, this, whitePixel, new InputAvailability(true, true, false));
+			}
 
-				IrisSamplers.addNoiseSampler(customTextureSamplerInterceptor, customTextureManager.getNoiseTexture());
+			IrisSamplers.addNoiseSampler(customTextureSamplerInterceptor, customTextureManager.getNoiseTexture());
 
-				if (IrisSamplers.hasShadowSamplers(customTextureSamplerInterceptor)) {
-					if (shadowRenderTargets != null) {
-						IrisSamplers.addShadowSamplers(customTextureSamplerInterceptor, shadowRenderTargets, null);
-						IrisImages.addShadowColorImages(builder, shadowRenderTargets, null);
-					}
+			if (IrisSamplers.hasShadowSamplers(customTextureSamplerInterceptor)) {
+				if (shadowRenderTargets != null) {
+					IrisSamplers.addShadowSamplers(customTextureSamplerInterceptor, shadowRenderTargets, null, separateHardwareSamplers);
+					IrisImages.addShadowColorImages(builder, shadowRenderTargets, null);
 				}
+			}
 
-				programs[i] = builder.buildCompute();
-				customUniforms.mapholderToPass(builder, programs[i]);
+			programs[i] = builder.buildCompute();
+			customUniforms.mapholderToPass(builder, programs[i]);
 
-				programs[i].setWorkGroupInfo(source.getWorkGroupRelative(), source.getWorkGroups());
+			programs[i].setWorkGroupInfo(source.getWorkGroupRelative(), source.getWorkGroups());
+		}
+
+		return programs;
+	}
+
+	private static void destroyComputes(ComputeProgram[] programs) {
+		for (ComputeProgram program : programs) {
+			if (program != null) {
+				program.destroy();
+			}
+		}
+	}
+
+	/**
+	 * Runs the setup programs. The caller must have cleared the render targets before this.
+	 */
+	private void runSetupComputes() {
+		boolean hasRun = false;
+
+		for (ComputeProgram program : setup) {
+			if (program != null) {
+				hasRun = true;
+				program.use();
+				this.customUniforms.push(program);
+				program.dispatch(1, 1);
 			}
 		}
 
-
-		return programs;
+		if (hasRun) {
+			IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+			Program.unbind();
+		}
 	}
 
 	@Override
@@ -1158,6 +1351,12 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private boolean isRenderingFullScreenPass = false;
 
 	@Override
+	public void onShadowBufferChange() {
+		this.shadowClearPasses = ClearPassCreator.createShadowClearPasses(shadowRenderTargets, false, packDirectives.getShadowDirectives());
+		this.shadowClearPassesFull = ClearPassCreator.createShadowClearPasses(shadowRenderTargets, true, packDirectives.getShadowDirectives());
+	}
+
+	@Override
 	public void beginLevelRendering() {
 		isRenderingFullScreenPass = false;
 		isRenderingWorld = true;
@@ -1179,11 +1378,23 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			throw new IllegalStateException("Called beginLevelRendering but level rendering appears to still be in progress?");
 		}
 
+		if (showSSBOError) {
+			showSSBOError = false;
+			if (Minecraft.getInstance().player != null) {
+				Minecraft.getInstance().player.displayClientMessage(new TranslatableComponent("iris.shaders.ssbofailure"), false);
+			}
+		}
+
 		updateNotifier.onNewFrame();
 		// Get ready for world rendering
 		prepareRenderTargets();
 
 		customUniforms.update();
+
+		isRenderingFullScreenPass = true;
+		beginRenderer.renderAll();
+		isRenderingFullScreenPass = false;
+		Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
 
 		setPhase(WorldRenderingPhase.SKY);
 
@@ -1228,6 +1439,10 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		compositeRenderer.renderAll();
 		finalPassRenderer.renderFinalPass();
+
+		if (colorSpaceConverter != null) {
+			colorSpaceConverter.process(Minecraft.getInstance().getMainRenderTarget().colorTextureId);
+		}
 
 		isRenderingFullScreenPass = false;
 	}

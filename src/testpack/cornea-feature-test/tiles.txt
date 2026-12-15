@@ -6,3 +6,16 @@ custom_texture_rectangle
 custom_texture_1d
 shadow_composites
 shadow_color_flip
+is_iris_define
+begin_pass
+core_profile_composite
+terrain_solid_program
+terrain_cutout_core_profile
+particles_program
+entity_id
+block_entity_id
+rendered_item_id
+rendered_armor_id
+higher_shadowcolor
+separate_hardware_samplers
+world_info_uniforms

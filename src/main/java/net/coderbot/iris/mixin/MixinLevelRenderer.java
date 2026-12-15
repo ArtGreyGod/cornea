@@ -11,6 +11,7 @@ import net.coderbot.iris.layer.OuterWrappedRenderType;
 import net.coderbot.iris.pipeline.HandRenderer;
 import net.coderbot.iris.pipeline.WorldRenderingPhase;
 import net.coderbot.iris.pipeline.WorldRenderingPipeline;
+import net.coderbot.iris.shadows.frustum.fallback.NonCullingFrustum;
 import net.coderbot.iris.uniforms.CapturedRenderingState;
 import net.coderbot.iris.uniforms.SystemTimeUniforms;
 import net.minecraft.client.Camera;
@@ -22,6 +23,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -70,9 +72,9 @@ public class MixinLevelRenderer {
 		Program.unbind();
 
 		pipeline = Iris.getPipelineManager().preparePipeline(Iris.getCurrentDimension());
-
 		pipeline.beginLevelRendering();
 	}
+
 
 	// Inject a bit early so that we can end our rendering before mods like VoxelMap (which inject at RETURN)
 	// render their waypoint beams.
@@ -83,6 +85,18 @@ public class MixinLevelRenderer {
 		pipeline.finalizeLevelRendering();
 		pipeline = null;
 		Program.unbind();
+	}
+
+	@Redirect(method = RENDER_LEVEL, at = @At(value = "NEW", target = "net/minecraft/client/renderer/culling/Frustum"))
+	private Frustum iris$maybeDisableFrustumCulling(Matrix4f modelView, Matrix4f projection) {
+		// The pipeline field isn't set yet at this point.
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+
+		if (pipeline != null && pipeline.shouldDisableFrustumCulling()) {
+			return new NonCullingFrustum();
+		}
+
+		return new Frustum(modelView, projection);
 	}
 
 	// Setup shadow terrain & render shadows before the main terrain setup. We need to do things in this order to

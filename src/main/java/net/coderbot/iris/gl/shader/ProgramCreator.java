@@ -20,6 +20,7 @@ public class ProgramCreator {
 
 		// TODO: This is *really* hardcoded, we need to refactor this to support external calls
 		// to glBindAttribLocation
+		IrisRenderSystem.bindAttributeLocation(program, 10, "iris_Entity");
 		IrisRenderSystem.bindAttributeLocation(program, 11, "mc_Entity");
 		IrisRenderSystem.bindAttributeLocation(program, 12, "mc_midTexCoord");
 		IrisRenderSystem.bindAttributeLocation(program, 13, "at_tangent");

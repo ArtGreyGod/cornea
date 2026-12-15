@@ -36,7 +36,9 @@ public class IrisChunkProgramOverrides {
 		if (pass == IrisTerrainPass.SHADOW) {
 			irisVertexShader = pipeline.getShadowVertexShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
-			irisVertexShader = pipeline.getTerrainVertexShaderSource();
+			irisVertexShader = pipeline.getTerrainSolidVertexShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_CUTOUT) {
+			irisVertexShader = pipeline.getTerrainCutoutVertexShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_TRANSLUCENT) {
 			irisVertexShader = pipeline.getTranslucentVertexShaderSource();
 		} else {
@@ -59,7 +61,9 @@ public class IrisChunkProgramOverrides {
 		if (pass == IrisTerrainPass.SHADOW) {
 			irisGeometryShader = pipeline.getShadowGeometryShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
-			irisGeometryShader = pipeline.getTerrainGeometryShaderSource();
+			irisGeometryShader = pipeline.getTerrainSolidGeometryShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_CUTOUT) {
+			irisGeometryShader = pipeline.getTerrainCutoutGeometryShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_TRANSLUCENT) {
 			irisGeometryShader = pipeline.getTranslucentGeometryShaderSource();
 		} else {
@@ -82,7 +86,9 @@ public class IrisChunkProgramOverrides {
 		if (pass == IrisTerrainPass.SHADOW) {
 			irisFragmentShader = pipeline.getShadowFragmentShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
-			irisFragmentShader = pipeline.getTerrainFragmentShaderSource();
+			irisFragmentShader = pipeline.getTerrainSolidFragmentShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_CUTOUT) {
+			irisFragmentShader = pipeline.getTerrainCutoutFragmentShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_TRANSLUCENT) {
 			irisFragmentShader = pipeline.getTranslucentFragmentShaderSource();
 		} else {
@@ -203,7 +209,11 @@ public class IrisChunkProgramOverrides {
 
 			return this.programs.get(IrisTerrainPass.SHADOW);
 		} else {
-			return this.programs.get(pass.isTranslucent() ? IrisTerrainPass.GBUFFER_TRANSLUCENT : IrisTerrainPass.GBUFFER_SOLID);
+			if (pass.isTranslucent()) {
+				return this.programs.get(IrisTerrainPass.GBUFFER_TRANSLUCENT);
+			}
+
+			return this.programs.get(pass == BlockRenderPass.SOLID ? IrisTerrainPass.GBUFFER_SOLID : IrisTerrainPass.GBUFFER_CUTOUT);
 		}
 	}
 

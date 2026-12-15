@@ -152,9 +152,13 @@ public class CoreProfileTransformer {
 					+ "these can't be passed through it and will be missing in the fragment shader.");
 		}
 
+		boolean hasGeometry = trees.get(PatchShaderType.GEOMETRY) != null;
+		boolean usesEntityIds = trees.values().stream()
+				.anyMatch(tree -> Arrays.stream(ENTITY_IDS).anyMatch(name -> has(tree, name)));
+
 		trees.forEach((type, tree) -> {
 			if (tree != null) {
-				Root.indexBuildSession(tree, () -> transformStage(t, tree, tree.getRoot(), type, parameters, usedVaryings));
+				Root.indexBuildSession(tree, () -> transformStage(t, tree, tree.getRoot(), type, parameters, usedVaryings, hasGeometry, usesEntityIds));
 			}
 		});
 	}
@@ -164,18 +168,24 @@ public class CoreProfileTransformer {
 	}
 
 	private static void transformStage(ASTParser t, TranslationUnit tree, Root root, PatchShaderType type,
-									   Parameters parameters, Set<BuiltinVarying> usedVaryings) {
+									   Parameters parameters, Set<BuiltinVarying> usedVaryings, boolean hasGeometry,
+									   boolean usesEntityIds) {
 		upgradeVersion(tree);
 		removeCoreExtensions(root);
 		renameReservedWords(root);
 		upgradeStorageQualifiers(root, type);
 		upgradeTextureFunctions(root);
 
+		if (parameters.patch == Patch.ATTRIBUTES) {
+			replaceEntityIds(t, tree, root, type, hasGeometry, usesEntityIds);
+		}
+
 		switch (type) {
 			case VERTEX:
 				replaceVertexInputs(t, tree, root);
 				break;
 			case FRAGMENT:
+				assignOutputLocations(t, tree, root);
 				// Must run before the varyings are replaced, since it wraps main().
 				replaceFragmentOutputs(t, tree, root, parameters);
 				break;
@@ -185,6 +195,99 @@ public class CoreProfileTransformer {
 
 		replaceBuiltinVaryings(t, tree, root, type, usedVaryings);
 		replaceUniforms(t, tree, root);
+
+		if (root.identifierIndex.has("iris_ffAlphaTestRef")) {
+			declareOnce(t, tree, root, "iris_ffAlphaTestRef", "uniform float iris_ffAlphaTestRef;");
+		}
+	}
+
+	/** The uniforms that hold IDs of the rendered thing, in the order that they have in {@code iris_Entity}. */
+	private static final String[] ENTITY_IDS = {"entityId", "blockEntityId", "currentRenderedItemId"};
+
+	/**
+	 * Reads the IDs from a vertex attribute, so that entities with different IDs can be drawn at once. Vertex formats
+	 * without this attribute leave it at 0.
+	 */
+	private static void replaceEntityIds(ASTParser t, TranslationUnit tree, Root root, PatchShaderType type,
+										 boolean hasGeometry, boolean usesEntityIds) {
+		if (!usesEntityIds) {
+			return;
+		}
+
+		String info = type == PatchShaderType.GEOMETRY ? "iris_entityInfo[0]"
+				: type == PatchShaderType.FRAGMENT && hasGeometry ? "iris_entityInfoGS" : "iris_entityInfo";
+
+		for (int i = 0; i < ENTITY_IDS.length; i++) {
+			removeGlobalDeclaration(root, ENTITY_IDS[i]);
+			root.replaceReferenceExpressions(t, ENTITY_IDS[i], info + "." + "xyz".charAt(i));
+		}
+
+		if (type == PatchShaderType.VERTEX) {
+			inject(t, tree, "flat out ivec3 iris_entityInfo;");
+			// SYNC: IrisVertexFormats.ENTITY_ID_ELEMENT
+			inject(t, tree, "layout(location = 10) in vec3 iris_Entity;");
+			tree.prependMain(t, "iris_entityInfo = ivec3(iris_Entity);");
+		} else if (type == PatchShaderType.GEOMETRY) {
+			inject(t, tree, "flat out ivec3 iris_entityInfoGS;");
+			inject(t, tree, "flat in ivec3 iris_entityInfo[];");
+			tree.prependMain(t, "iris_entityInfoGS = iris_entityInfo[0];");
+		} else if (type == PatchShaderType.FRAGMENT) {
+			inject(t, tree, "flat in ivec3 " + info + ";");
+		}
+	}
+
+	private static void removeGlobalDeclaration(Root root, String name) {
+		for (Identifier identifier : snapshot(root, name)) {
+			if (!(identifier.getParent() instanceof DeclarationMember)) {
+				continue;
+			}
+
+			DeclarationMember member = (DeclarationMember) identifier.getParent();
+			TypeAndInitDeclaration declaration = member.getAncestor(TypeAndInitDeclaration.class);
+			DeclarationExternalDeclaration external = member.getAncestor(DeclarationExternalDeclaration.class);
+
+			if (external != null && external.getDeclaration() == declaration) {
+				if (declaration.getMembers().size() == 1) {
+					external.detachAndDelete();
+				} else {
+					member.detachAndDelete();
+				}
+			}
+		}
+	}
+
+	/**
+	 * Outputs called {@code outColor0} to {@code outColor7} go to the draw buffer with that number, even if the pack
+	 * didn't specify a location.
+	 */
+	private static void assignOutputLocations(ASTParser t, TranslationUnit tree, Root root) {
+		for (int location = 0; location < 8; location++) {
+			String name = "outColor" + location;
+
+			for (Identifier identifier : snapshot(root, name)) {
+				if (!(identifier.getParent() instanceof DeclarationMember)) {
+					continue;
+				}
+
+				TypeAndInitDeclaration declaration = identifier.getAncestor(TypeAndInitDeclaration.class);
+				DeclarationExternalDeclaration external = identifier.getAncestor(DeclarationExternalDeclaration.class);
+
+				if (external == null || external.getDeclaration() != declaration
+						|| !(declaration.getType().getTypeSpecifier() instanceof BuiltinNumericTypeSpecifier)) {
+					continue;
+				}
+
+				TypeQualifier qualifier = declaration.getType().getTypeQualifier();
+				if (qualifier == null || !hasStorage(qualifier, StorageType.OUT)
+						|| qualifier.getParts().stream().anyMatch(part -> part instanceof LayoutQualifier)) {
+					continue;
+				}
+
+				String type = ((BuiltinNumericTypeSpecifier) declaration.getType().getTypeSpecifier()).type.getMostCompactName();
+				removeGlobalDeclaration(root, name);
+				inject(t, tree, "layout(location = " + location + ") out " + type + " " + name + ";");
+			}
+		}
 	}
 
 	private static void upgradeVersion(TranslationUnit tree) {

@@ -10,7 +10,16 @@ public class GbufferPrograms {
 	private static boolean entities;
 	private static boolean blockEntities;
 	private static boolean outline;
+	private static boolean renderingTranslucentParticles;
 	private static Runnable phaseChangeListener;
+
+	public static void setRenderingTranslucentParticles(boolean translucent) {
+		renderingTranslucentParticles = translucent;
+	}
+
+	public static boolean isRenderingTranslucentParticles() {
+		return renderingTranslucentParticles;
+	}
 
 	private static void checkReentrancy() {
 		if (entities || blockEntities || outline) {

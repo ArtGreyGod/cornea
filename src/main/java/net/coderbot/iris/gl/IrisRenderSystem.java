@@ -6,6 +6,8 @@ import net.coderbot.iris.vendored.joml.Vector3i;
 import dev.cornea.glcore.gl.GlCoreContext;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.gl.program.FixedFunctionUniforms;
+import net.coderbot.iris.gl.sampler.GlSampler;
+import net.coderbot.iris.gl.sampler.SamplerLimits;
 import net.coderbot.iris.mixin.GlStateManagerAccessor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBDirectStateAccess;
@@ -15,8 +17,13 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL30C;
+import org.lwjgl.opengl.GL32C;
+import org.lwjgl.opengl.GL33C;
 import org.lwjgl.opengl.GL40C;
 import org.lwjgl.opengl.GL42C;
+import org.lwjgl.opengl.GL43C;
+import org.lwjgl.opengl.GL45C;
+import org.lwjgl.opengl.NVXGPUMemoryInfo;
 import org.lwjgl.opengl.GL45C;
 import org.lwjgl.system.MemoryUtil;
 
@@ -31,6 +38,7 @@ public class IrisRenderSystem {
 	private static DSAAccess dsaState;
 	private static boolean hasMultibind;
 	private static boolean supportsCompute;
+	private static int[] samplers;
 
 	public static void initRenderer() {
 		FixedFunctionUniforms.install();
@@ -53,6 +61,8 @@ public class IrisRenderSystem {
 		}
 
 		supportsCompute = supportsCompute();
+
+		samplers = new int[SamplerLimits.get().getMaxTextureUnits()];
 	}
 
 	public static void getIntegerv(int pname, int[] params) {
@@ -207,6 +217,17 @@ public class IrisRenderSystem {
 		return dsaState.bufferStorage(target, data, usage);
 	}
 
+	public static void bufferStorage(int target, long size, int flags) {
+		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
+		// The ARB version is identical to GL44 and redirects, so this should work on ARB as well.
+		GL45C.glBufferStorage(target, size, flags);
+	}
+
+	public static void bindBufferBase(int target, Integer index, int buffer) {
+		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
+		GL43C.glBindBufferBase(target, index, buffer);
+	}
+
 	public static void vertexAttrib4f(int index, float v0, float v1, float v2, float v3) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
 		GL30C.glVertexAttrib4f(index, v0, v1, v2, v3);
@@ -228,21 +249,37 @@ public class IrisRenderSystem {
 
 	public static void bindImageTexture(int unit, int texture, int level, boolean layered, int layer, int access, int format) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
-		if (GL.getCapabilities().OpenGL42) {
-			GL45C.glBindImageTexture(unit, texture, level, layered, layer, access, format);
+		if (GL.getCapabilities().OpenGL42 || GL.getCapabilities().GL_ARB_shader_image_load_store) {
+			GL42C.glBindImageTexture(unit, texture, level, layered, layer, access, format);
 		} else {
 			EXTShaderImageLoadStore.glBindImageTextureEXT(unit, texture, level, layered, layer, access, format);
 		}
 	}
 
 	public static int getMaxImageUnits() {
-		if (GL.getCapabilities().OpenGL42) {
-			return GlStateManager._getInteger(GL45C.GL_MAX_IMAGE_UNITS);
+		if (GL.getCapabilities().OpenGL42 || GL.getCapabilities().GL_ARB_shader_image_load_store) {
+			return GlStateManager._getInteger(GL42C.GL_MAX_IMAGE_UNITS);
 		} else if (GL.getCapabilities().GL_EXT_shader_image_load_store) {
 			return GlStateManager._getInteger(EXTShaderImageLoadStore.GL_MAX_IMAGE_UNITS_EXT);
 		} else {
 			return 0;
 		}
+	}
+
+	public static boolean supportsSSBO() {
+		return GL.getCapabilities().OpenGL44 || (GL.getCapabilities().GL_ARB_shader_storage_buffer_object && GL.getCapabilities().GL_ARB_buffer_storage);
+	}
+
+	public static boolean supportsImageLoadStore() {
+		return GL.getCapabilities().glBindImageTexture != 0L || GL.getCapabilities().OpenGL42 || ((GL.getCapabilities().GL_ARB_shader_image_load_store || GL.getCapabilities().GL_EXT_shader_image_load_store) && GL.getCapabilities().GL_ARB_buffer_storage);
+	}
+
+	public static void genBuffers(int[] buffers) {
+		GL43C.glGenBuffers(buffers);
+	}
+
+	public static void clearBufferSubData(int glShaderStorageBuffer, int glR8, long offset, long size, int glRed, int glByte, int[] ints) {
+		GL43C.glClearBufferSubData(glShaderStorageBuffer, glR8, offset, size, glRed, glByte, ints);
 	}
 
 	public static void getProgramiv(int program, int value, int[] storage) {
@@ -327,6 +364,66 @@ public class IrisRenderSystem {
 	public static int createTexture(int target) {
 		return dsaState.createTexture(target);
 	}
+
+    public static int genSampler() {
+		return GL33C.glGenSamplers();
+    }
+
+	public static void destroySampler(int glId) {
+		GL33C.glDeleteSamplers(glId);
+	}
+
+	public static void bindSamplerToUnit(int unit, int sampler) {
+		if (samplers[unit] == sampler) {
+			return;
+		}
+
+		GL33C.glBindSampler(unit, sampler);
+
+		samplers[unit] = sampler;
+	}
+
+	private static int[] emptyArray = new int[SamplerLimits.get().getMaxTextureUnits()];
+
+	public static void unbindAllSamplers() {
+		boolean usedASampler = false;
+		for (int i = 0; i < samplers.length; i++) {
+			if (samplers[i] != 0) {
+				usedASampler = true;
+				if (!hasMultibind) GL33C.glBindSampler(i, 0);
+				samplers[i] = 0;
+			}
+		}
+		if (usedASampler && hasMultibind) {
+			GL45C.glBindSamplers(0, emptyArray);
+		}
+	}
+
+
+	public static void samplerParameteri(int sampler, int pname, int param) {
+		GL33C.glSamplerParameteri(sampler, pname, param);
+	}
+
+	public static void samplerParameterf(int sampler, int pname, float param) {
+		GL33C.glSamplerParameterf(sampler, pname, param);
+	}
+
+	public static void samplerParameteriv(int sampler, int pname, int[] params) {
+		GL33C.glSamplerParameteriv(sampler, pname, params);
+	}
+
+	public static long getVRAM() {
+		if (GL.getCapabilities().GL_NVX_gpu_memory_info) {
+			return GL32C.glGetInteger(NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX) * 1024L;
+		} else {
+			return 4294967296L;
+		}
+	}
+
+    public static void deleteBuffers(int glId) {
+		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
+		GL43C.glDeleteBuffers(glId);
+    }
 
 	public interface DSAAccess {
 		void generateMipmaps(int texture, int target);

@@ -17,9 +17,12 @@ import net.coderbot.iris.uniforms.custom.CustomUniforms;
 import net.coderbot.iris.uniforms.builtin.BuiltinReplacementUniforms;
 
 public class SodiumTerrainPipeline {
-	Optional<String> terrainVertex = Optional.empty();
-	Optional<String> terrainGeometry = Optional.empty();
-	Optional<String> terrainFragment = Optional.empty();
+	Optional<String> terrainSolidVertex = Optional.empty();
+	Optional<String> terrainSolidGeometry = Optional.empty();
+	Optional<String> terrainSolidFragment = Optional.empty();
+	Optional<String> terrainCutoutVertex = Optional.empty();
+	Optional<String> terrainCutoutGeometry = Optional.empty();
+	Optional<String> terrainCutoutFragment = Optional.empty();
 	Optional<String> translucentVertex = Optional.empty();
 	Optional<String> translucentGeometry = Optional.empty();
 	Optional<String> translucentFragment = Optional.empty();
@@ -48,22 +51,35 @@ public class SodiumTerrainPipeline {
 		this.parent = Objects.requireNonNull(parent);
 
 		Optional<ProgramSource> terrainSource = first(programSet.getGbuffersTerrain(), programSet.getGbuffersTexturedLit(), programSet.getGbuffersTextured(), programSet.getGbuffersBasic());
+		Optional<ProgramSource> terrainSolidSource = first(programSet.getGbuffersTerrainSolid(), terrainSource);
+		Optional<ProgramSource> terrainCutoutSource = first(programSet.getGbuffersTerrainCutout(), terrainSource);
 		Optional<ProgramSource> translucentSource = first(programSet.getGbuffersWater(), terrainSource);
 		Optional<ProgramSource> shadowSource = programSet.getShadow();
 
 		this.programSet = programSet;
 
-		terrainSource.ifPresent(sources -> {
+		terrainSolidSource.ifPresent(sources -> {
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
 				sources.getFragmentSource().orElse(null), parent.getTextureMap());
-			terrainVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
-			terrainGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
-			terrainFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
+			terrainSolidVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
+			terrainSolidGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
+			terrainSolidFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
 
-			PatchedShaderPrinter.debugPatchedShaders(sources.getName() + "_sodium",
-				terrainVertex.orElse(null), terrainGeometry.orElse(null), terrainFragment.orElse(null));
+			ShaderPrinter.printProgram(sources.getName() + "_sodium_solid").addSources(result).print();
+		});
+
+		terrainCutoutSource.ifPresent(sources -> {
+			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
+				sources.getVertexSource().orElse(null),
+				sources.getGeometrySource().orElse(null),
+				sources.getFragmentSource().orElse(null), parent.getTextureMap());
+			terrainCutoutVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
+			terrainCutoutGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
+			terrainCutoutFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
+
+			ShaderPrinter.printProgram(sources.getName() + "_sodium_cutout").addSources(result).print();
 		});
 
 		translucentSource.ifPresent(sources -> {
@@ -75,8 +91,7 @@ public class SodiumTerrainPipeline {
 			translucentGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			translucentFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
 
-			PatchedShaderPrinter.debugPatchedShaders(sources.getName() + "_sodium",
-				translucentVertex.orElse(null), translucentGeometry.orElse(null), translucentFragment.orElse(null));
+			ShaderPrinter.printProgram(sources.getName() + "_sodium").addSources(result).print();
 		});
 
 		shadowSource.ifPresent(sources -> {
@@ -88,8 +103,7 @@ public class SodiumTerrainPipeline {
 			shadowGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			shadowFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
 
-			PatchedShaderPrinter.debugPatchedShaders(sources.getName() + "_sodium",
-				shadowVertex.orElse(null), shadowGeometry.orElse(null), shadowFragment.orElse(null));
+			ShaderPrinter.printProgram(sources.getName() + "_sodium").addSources(result).print();
 		});
 
 		this.createTerrainSamplers = createTerrainSamplers;
@@ -98,16 +112,28 @@ public class SodiumTerrainPipeline {
 		this.createShadowImages = createShadowImages;
 	}
 
-	public Optional<String> getTerrainVertexShaderSource() {
-		return terrainVertex;
+	public Optional<String> getTerrainSolidVertexShaderSource() {
+		return terrainSolidVertex;
 	}
 
-	public Optional<String> getTerrainGeometryShaderSource() {
-		return terrainGeometry;
+	public Optional<String> getTerrainSolidGeometryShaderSource() {
+		return terrainSolidGeometry;
 	}
 
-	public Optional<String> getTerrainFragmentShaderSource() {
-		return terrainFragment;
+	public Optional<String> getTerrainSolidFragmentShaderSource() {
+		return terrainSolidFragment;
+	}
+
+	public Optional<String> getTerrainCutoutVertexShaderSource() {
+		return terrainCutoutVertex;
+	}
+
+	public Optional<String> getTerrainCutoutGeometryShaderSource() {
+		return terrainCutoutGeometry;
+	}
+
+	public Optional<String> getTerrainCutoutFragmentShaderSource() {
+		return terrainCutoutFragment;
 	}
 
 	public Optional<String> getTranslucentVertexShaderSource() {

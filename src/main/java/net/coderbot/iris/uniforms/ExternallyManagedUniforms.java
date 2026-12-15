@@ -48,6 +48,8 @@ public class ExternallyManagedUniforms {
 		uniformHolder.externallyManagedUniform("iris_FogColor", UniformType.VEC4);
 	}
 
+
+
 	private static void addMat4(UniformHolder uniformHolder, String name) {
 		uniformHolder.externallyManagedUniform(name, UniformType.MAT4);
 	}
