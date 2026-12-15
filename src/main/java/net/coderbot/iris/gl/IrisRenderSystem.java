@@ -439,6 +439,18 @@ public class IrisRenderSystem {
 		GL43C.glDeleteBuffers(glId);
     }
 
+	public static void dispatchComputeIndirect(long offset) {
+		GL43C.glDispatchComputeIndirect(offset);
+	}
+
+	public static void bindBuffer(int target, int buffer) {
+		GL30C.glBindBuffer(target, buffer);
+	}
+
+	public static boolean supportsTessellation() {
+		return GL.getCapabilities().GL_ARB_tessellation_shader || GL.getCapabilities().OpenGL40;
+	}
+
 	public interface DSAAccess {
 		void generateMipmaps(int texture, int target);
 

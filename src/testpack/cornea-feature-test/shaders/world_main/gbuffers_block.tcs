@@ -1,0 +1,18 @@
+#version 410 compatibility
+layout(vertices = 3) out;
+
+in vec2 vTexcoord[];
+in vec2 vLmcoord[];
+in vec4 vColor[];
+out vec2 cTexcoord[];
+out vec2 cLmcoord[];
+out vec4 cColor[];
+
+void main() {
+	gl_out[gl_InvocationID].gl_Position = gl_in[gl_InvocationID].gl_Position;
+	cTexcoord[gl_InvocationID] = vTexcoord[gl_InvocationID];
+	cLmcoord[gl_InvocationID] = vLmcoord[gl_InvocationID];
+	cColor[gl_InvocationID] = vColor[gl_InvocationID];
+	gl_TessLevelOuter[0] = gl_TessLevelOuter[1] = gl_TessLevelOuter[2] = 2.0;
+	gl_TessLevelInner[0] = 2.0;
+}

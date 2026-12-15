@@ -1,0 +1,19 @@
+#version 410 compatibility
+layout(triangles, equal_spacing, ccw) in;
+
+in vec2 cTexcoord[];
+in vec2 cLmcoord[];
+in vec4 cColor[];
+out vec2 texcoord;
+out vec2 lmcoord;
+out vec4 color;
+out float tessellated;
+
+void main() {
+	vec3 c = gl_TessCoord;
+	gl_Position = c.x * gl_in[0].gl_Position + c.y * gl_in[1].gl_Position + c.z * gl_in[2].gl_Position;
+	texcoord = c.x * cTexcoord[0] + c.y * cTexcoord[1] + c.z * cTexcoord[2];
+	lmcoord = c.x * cLmcoord[0] + c.y * cLmcoord[1] + c.z * cLmcoord[2];
+	color = c.x * cColor[0] + c.y * cColor[1] + c.z * cColor[2];
+	tessellated = 1.0;
+}

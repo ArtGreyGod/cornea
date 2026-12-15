@@ -19,15 +19,23 @@ import net.coderbot.iris.uniforms.builtin.BuiltinReplacementUniforms;
 public class SodiumTerrainPipeline {
 	Optional<String> terrainSolidVertex = Optional.empty();
 	Optional<String> terrainSolidGeometry = Optional.empty();
+	Optional<String> terrainSolidTessControl = Optional.empty();
+	Optional<String> terrainSolidTessEval = Optional.empty();
 	Optional<String> terrainSolidFragment = Optional.empty();
 	Optional<String> terrainCutoutVertex = Optional.empty();
 	Optional<String> terrainCutoutGeometry = Optional.empty();
+	Optional<String> terrainCutoutTessControl = Optional.empty();
+	Optional<String> terrainCutoutTessEval = Optional.empty();
 	Optional<String> terrainCutoutFragment = Optional.empty();
 	Optional<String> translucentVertex = Optional.empty();
 	Optional<String> translucentGeometry = Optional.empty();
+	Optional<String> translucentTessControl = Optional.empty();
+	Optional<String> translucentTessEval = Optional.empty();
 	Optional<String> translucentFragment = Optional.empty();
 	Optional<String> shadowVertex = Optional.empty();
 	Optional<String> shadowGeometry = Optional.empty();
+	Optional<String> shadowTessControl = Optional.empty();
+	Optional<String> shadowTessEval = Optional.empty();
 	Optional<String> shadowFragment = Optional.empty();
 	//GlFramebuffer framebuffer;
 	ProgramSet programSet;
@@ -62,9 +70,13 @@ public class SodiumTerrainPipeline {
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
+				sources.getTessControlSource().orElse(null),
+				sources.getTessEvalSource().orElse(null),
 				sources.getFragmentSource().orElse(null), parent.getTextureMap());
 			terrainSolidVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			terrainSolidGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
+			terrainSolidTessControl = Optional.ofNullable(result.get(PatchShaderType.TESS_CONTROL));
+			terrainSolidTessEval = Optional.ofNullable(result.get(PatchShaderType.TESS_EVAL));
 			terrainSolidFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
 
 			ShaderPrinter.printProgram(sources.getName() + "_sodium_solid").addSources(result).print();
@@ -74,9 +86,13 @@ public class SodiumTerrainPipeline {
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
+				sources.getTessControlSource().orElse(null),
+				sources.getTessEvalSource().orElse(null),
 				sources.getFragmentSource().orElse(null), parent.getTextureMap());
 			terrainCutoutVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			terrainCutoutGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
+			terrainCutoutTessControl = Optional.ofNullable(result.get(PatchShaderType.TESS_CONTROL));
+			terrainCutoutTessEval = Optional.ofNullable(result.get(PatchShaderType.TESS_EVAL));
 			terrainCutoutFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
 
 			ShaderPrinter.printProgram(sources.getName() + "_sodium_cutout").addSources(result).print();
@@ -86,9 +102,13 @@ public class SodiumTerrainPipeline {
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
+				sources.getTessControlSource().orElse(null),
+				sources.getTessEvalSource().orElse(null),
 				sources.getFragmentSource().orElse(null), parent.getTextureMap());
 			translucentVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			translucentGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
+			translucentTessControl = Optional.ofNullable(result.get(PatchShaderType.TESS_CONTROL));
+			translucentTessEval = Optional.ofNullable(result.get(PatchShaderType.TESS_EVAL));
 			translucentFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
 
 			ShaderPrinter.printProgram(sources.getName() + "_sodium").addSources(result).print();
@@ -98,9 +118,13 @@ public class SodiumTerrainPipeline {
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
+				sources.getTessControlSource().orElse(null),
+				sources.getTessEvalSource().orElse(null),
 				sources.getFragmentSource().orElse(null), parent.getTextureMap());
 			shadowVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			shadowGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
+			shadowTessControl = Optional.ofNullable(result.get(PatchShaderType.TESS_CONTROL));
+			shadowTessEval = Optional.ofNullable(result.get(PatchShaderType.TESS_EVAL));
 			shadowFragment = Optional.ofNullable(result.get(PatchShaderType.FRAGMENT));
 
 			ShaderPrinter.printProgram(sources.getName() + "_sodium").addSources(result).print();
@@ -120,6 +144,14 @@ public class SodiumTerrainPipeline {
 		return terrainSolidGeometry;
 	}
 
+	public Optional<String> getTerrainSolidTessControlShaderSource() {
+		return terrainSolidTessControl;
+	}
+
+	public Optional<String> getTerrainSolidTessEvalShaderSource() {
+		return terrainSolidTessEval;
+	}
+
 	public Optional<String> getTerrainSolidFragmentShaderSource() {
 		return terrainSolidFragment;
 	}
@@ -130,6 +162,14 @@ public class SodiumTerrainPipeline {
 
 	public Optional<String> getTerrainCutoutGeometryShaderSource() {
 		return terrainCutoutGeometry;
+	}
+
+	public Optional<String> getTerrainCutoutTessControlShaderSource() {
+		return terrainCutoutTessControl;
+	}
+
+	public Optional<String> getTerrainCutoutTessEvalShaderSource() {
+		return terrainCutoutTessEval;
 	}
 
 	public Optional<String> getTerrainCutoutFragmentShaderSource() {
@@ -144,6 +184,14 @@ public class SodiumTerrainPipeline {
 		return translucentGeometry;
 	}
 
+	public Optional<String> getTranslucentTessControlShaderSource() {
+		return translucentTessControl;
+	}
+
+	public Optional<String> getTranslucentTessEvalShaderSource() {
+		return translucentTessEval;
+	}
+
 	public Optional<String> getTranslucentFragmentShaderSource() {
 		return translucentFragment;
 	}
@@ -154,6 +202,14 @@ public class SodiumTerrainPipeline {
 
 	public Optional<String> getShadowGeometryShaderSource() {
 		return shadowGeometry;
+	}
+
+	public Optional<String> getShadowTessControlShaderSource() {
+		return shadowTessControl;
+	}
+
+	public Optional<String> getShadowTessEvalShaderSource() {
+		return shadowTessEval;
 	}
 
 	public Optional<String> getShadowFragmentShaderSource() {

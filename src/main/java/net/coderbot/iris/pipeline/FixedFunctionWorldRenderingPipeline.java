@@ -177,6 +177,16 @@ public class FixedFunctionWorldRenderingPipeline implements WorldRenderingPipeli
 	}
 
 	@Override
+	public boolean shouldDisableOcclusionCulling() {
+		return false;
+	}
+
+	@Override
+	public boolean skipAllRendering() {
+		return false;
+	}
+
+	@Override
 	public CloudSetting getCloudSetting() {
 		return CloudSetting.DEFAULT;
 	}

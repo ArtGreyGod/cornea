@@ -14,7 +14,9 @@ public enum FeatureFlags {
 	CUSTOM_IMAGES(() -> true, IrisRenderSystem::supportsImageLoadStore),
 	PER_BUFFER_BLENDING(() -> true, IrisRenderSystem::supportsBufferBlending),
 	COMPUTE_SHADERS(() -> true, IrisRenderSystem::supportsCompute),
+	TESSELLATION_SHADERS(() -> true, IrisRenderSystem::supportsTessellation),
 	ENTITY_TRANSLUCENT(() -> true, () -> true),
+	BLOCK_EMISSION_ATTRIBUTE(() -> true, () -> true),
 	REVERSED_CULLING(() -> true, () -> true),
 	SSBO(() -> true, IrisRenderSystem::supportsSSBO),
 	UNKNOWN(() -> false, () -> false);
@@ -62,14 +64,15 @@ public enum FeatureFlags {
 	}
 
 	public static boolean isInvalid(String name) {
-		try {
-			return !FeatureFlags.valueOf(name.toUpperCase(Locale.US)).isUsable();
-		} catch (IllegalArgumentException e) {
-			return true;
-		}
+		return !getValue(name).isUsable();
 	}
 
 	public static FeatureFlags getValue(String value) {
+		// Iris 1.7.0 spelled it like this.
+		if (value.equalsIgnoreCase("TESSELATION_SHADERS")) {
+			return TESSELLATION_SHADERS;
+		}
+
 		try {
 			return FeatureFlags.valueOf(value.toUpperCase(Locale.US));
 		} catch (IllegalArgumentException e) {

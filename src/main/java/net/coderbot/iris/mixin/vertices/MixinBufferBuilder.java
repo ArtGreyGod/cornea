@@ -63,6 +63,9 @@ public abstract class MixinBufferBuilder extends DefaultedVertexConsumer impleme
 	private short currentRenderType;
 
 	@Unique
+	private byte currentLightEmission;
+
+	@Unique
 	private int currentLocalPosX;
 
 	@Unique
@@ -201,7 +204,7 @@ public abstract class MixinBufferBuilder extends DefaultedVertexConsumer impleme
 			float x = buffer.getFloat(posIndex);
 			float y = buffer.getFloat(posIndex + 4);
 			float z = buffer.getFloat(posIndex + 8);
-			this.putInt(0, ExtendedDataHelper.computeMidBlock(x, y, z, currentLocalPosX, currentLocalPosY, currentLocalPosZ));
+			this.putInt(0, ExtendedDataHelper.computeMidBlock(x, y, z, currentLocalPosX, currentLocalPosY, currentLocalPosZ, currentLightEmission));
 			this.nextElement();
 		}
 
@@ -274,7 +277,8 @@ public abstract class MixinBufferBuilder extends DefaultedVertexConsumer impleme
 	}
 
 	@Override
-	public void beginBlock(short block, short renderType, int localPosX, int localPosY, int localPosZ) {
+	public void beginBlock(short block, short renderType, byte lightEmission, int localPosX, int localPosY, int localPosZ) {
+		this.currentLightEmission = lightEmission;
 		this.currentBlock = block;
 		this.currentRenderType = renderType;
 		this.currentLocalPosX = localPosX;
@@ -284,6 +288,7 @@ public abstract class MixinBufferBuilder extends DefaultedVertexConsumer impleme
 
 	@Override
 	public void endBlock() {
+		this.currentLightEmission = 0;
 		this.currentBlock = -1;
 		this.currentRenderType = -1;
 		this.currentLocalPosX = 0;

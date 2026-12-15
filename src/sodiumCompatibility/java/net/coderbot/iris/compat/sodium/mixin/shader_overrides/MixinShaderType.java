@@ -4,6 +4,7 @@ import dev.cornea.pupil.client.gl.shader.ShaderType;
 import net.coderbot.iris.compat.sodium.impl.shader_overrides.IrisShaderTypes;
 import org.apache.commons.lang3.ArrayUtils;
 import org.lwjgl.opengl.GL32C;
+import org.lwjgl.opengl.GL40C;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -23,6 +24,11 @@ public class MixinShaderType {
 		IrisShaderTypes.GEOMETRY
 				= ShaderTypeAccessor.createShaderType("GEOMETRY", baseOrdinal, GL32C.GL_GEOMETRY_SHADER);
 
-		$VALUES = ArrayUtils.addAll($VALUES, IrisShaderTypes.GEOMETRY);
+		IrisShaderTypes.TESS_CONTROL
+				= ShaderTypeAccessor.createShaderType("TESS_CONTROL", baseOrdinal + 1, GL40C.GL_TESS_CONTROL_SHADER);
+		IrisShaderTypes.TESS_EVAL
+				= ShaderTypeAccessor.createShaderType("TESS_EVAL", baseOrdinal + 2, GL40C.GL_TESS_EVALUATION_SHADER);
+
+		$VALUES = ArrayUtils.addAll($VALUES, IrisShaderTypes.GEOMETRY, IrisShaderTypes.TESS_CONTROL, IrisShaderTypes.TESS_EVAL);
 	}
 }

@@ -9,6 +9,7 @@ import net.coderbot.iris.shaderpack.StringPair;
 import net.coderbot.iris.texture.format.TextureFormat;
 import net.coderbot.iris.texture.format.TextureFormatLoader;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.Util;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20C;
@@ -28,6 +29,9 @@ import java.util.stream.Collectors;
 public class StandardMacros {
 	private static final Pattern SEMVER_PATTERN = Pattern.compile("(?<major>\\d+)\\.(?<minor>\\d+)\\.*(?<bugfix>\\d*)(.*)");
 
+	/** The Iris version whose shader pack features are available (1.7.6). Packs check this, not the version of Cornea. */
+	private static final String IRIS_VERSION = "10706";
+
 	private static void define(List<StringPair> defines, String key) {
 		defines.add(new StringPair(key, ""));
 	}
@@ -46,6 +50,9 @@ public class StandardMacros {
 		define(standardDefines, getVendor());
 		define(standardDefines, getRenderer());
 		define(standardDefines, "IS_IRIS");
+		define(standardDefines, "IRIS_VERSION", IRIS_VERSION);
+		define(standardDefines, "IRIS_TAG_SUPPORT", "2");
+		define(standardDefines, "MC_MIPMAP_LEVEL", String.valueOf(Minecraft.getInstance().options.mipmapLevels));
 
 		for (String glExtension : getGlExtensions()) {
 			define(standardDefines, glExtension);
@@ -215,7 +222,9 @@ public class StandardMacros {
 	 */
 	public static String getRenderer() {
 		String renderer = Objects.requireNonNull(GlUtil.getRenderer()).toLowerCase(Locale.ROOT);
-		if (renderer.startsWith("amd")) {
+		if (renderer.startsWith("apple")) {
+			return "MC_GL_RENDERER_APPLE";
+		} else if (renderer.startsWith("amd")) {
 			return "MC_GL_RENDERER_RADEON";
 		} else if (renderer.startsWith("ati")) {
 			return "MC_GL_RENDERER_RADEON";

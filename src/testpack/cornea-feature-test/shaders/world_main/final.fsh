@@ -4,27 +4,14 @@
 const bool shadowcolor1Clear = true;
 const bool shadowHardwareFiltering0 = true;
 
-// The gbuffers programs mark what they did in these. The mipmaps make sure that small marks are found, too.
-/*
-const int colortex4Format = RGBA16F;
-const int colortex5Format = RGBA16F;
-const int colortex6Format = RGBA16F;
-const vec4 colortex4ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-const vec4 colortex5ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-*/
-const bool colortex4MipmapEnabled = true;
-const bool colortex5MipmapEnabled = true;
-const bool colortex6MipmapEnabled = true;
 
 uniform sampler2D colortex0;
 uniform sampler2D shadowcolor1;
 uniform sampler2D shadowtex0;
-uniform sampler2D colortex4;
-uniform sampler2D colortex5;
-uniform sampler2D colortex6;
 uniform sampler2D colortex7;
+uniform sampler2D colortex12;
 uniform sampler2D colortex8;
+uniform sampler2D colortex11;
 #ifdef IRIS_FEATURE_HIGHER_SHADOWCOLOR
 uniform sampler2D shadowcolor5;
 #endif
@@ -37,6 +24,10 @@ uniform ivec3 currentDate;
 uniform ivec3 currentTime;
 uniform bool is_on_ground;
 uniform int cfNewerBiome;
+uniform vec3 cameraPosition;
+uniform ivec3 cameraPositionInt;
+uniform vec3 cameraPositionFract;
+uniform bool isRightHanded;
 uniform int bedrockLevel;
 
 uniform float cfOne;
@@ -63,14 +54,9 @@ vec3 texel(float x, float y, float z) {
 	return (vec3(x, y, z) * 16.0 + 16.0) / 255.0;
 }
 
-vec4 marks(sampler2D target) {
-	vec4 result = vec4(0.0);
-	for (int x = 0; x < 64; x++) {
-		for (int y = 0; y < 36; y++) {
-			result = max(result, texture2DLod(target, (vec2(x, y) + 0.5) / vec2(64.0, 36.0), 4.0));
-		}
-	}
-	return result;
+// What the gbuffers programs left behind, see composite.fsh
+vec4 marks(int index) {
+	return texture2D(colortex12, vec2((float(index) + 0.5) / 4.0, 0.5) * 0.02);
 }
 
 int check(int tile) {
@@ -92,13 +78,13 @@ int check(int tile) {
 	}
 	if (tile == 9) ok = near(texture2D(colortex7, vec2(0.5)).rgb, vec3(0.25, 0.5, 0.75));
 	if (tile == 10) ok = near(texture2D(colortex8, vec2(0.5)).rgb, vec3(0.75, 0.5, 0.25));
-	if (tile == 11) ok = marks(colortex4).r > 0.0;
-	if (tile == 12) ok = marks(colortex4).g > 0.0;
-	if (tile == 13) ok = marks(colortex4).b > 0.0;
-	if (tile == 14) ok = marks(colortex5).r > 0.0 && marks(colortex5).g > 0.0;
-	if (tile == 15) ok = marks(colortex6).g > 0.0;
-	if (tile == 16) ok = marks(colortex5).b > 0.0;
-	if (tile == 17) ok = marks(colortex6).r > 0.0;
+	if (tile == 11) ok = marks(0).r > 0.0;
+	if (tile == 12) ok = marks(0).g > 0.0;
+	if (tile == 13) ok = marks(0).b > 0.0;
+	if (tile == 14) ok = marks(1).r > 0.0 && marks(1).g > 0.0;
+	if (tile == 15) ok = marks(2).g > 0.0;
+	if (tile == 16) ok = marks(1).b > 0.0;
+	if (tile == 17) ok = marks(2).r > 0.0;
 	if (tile == 18) {
 		#ifdef IRIS_FEATURE_HIGHER_SHADOWCOLOR
 			ok = near(texture2D(shadowcolor5, vec2(0.5)).rgb, vec3(0.75, 0.25, 0.5));
@@ -117,12 +103,23 @@ int check(int tile) {
 	if (tile == 22) ok = currentDate.x > 2000 && currentDate.y >= 1 && currentDate.y <= 12 && currentTime.x < 24;
 	if (tile == 23) ok = is_on_ground;
 	if (tile == 24) ok = cfNewerBiome == 2;
+	if (tile == 25) ok = marks(2).b > 0.0;
+	if (tile == 26) ok = marks(3).r > 0.0;
+	if (tile == 27) ok = marks(3).g > 0.0;
+	if (tile == 28) ok = near(vec3(cameraPositionInt) + cameraPositionFract, cameraPosition) && cameraPositionFract.x < 1.0;
+	if (tile == 29) ok = near(texture2D(colortex11, vec2(0.5)).rgb, vec3(0.25, 0.75, 0.5));
+	if (tile == 30) {
+		#if IRIS_VERSION >= 10706
+			ok = true;
+		#endif
+	}
+	if (tile == 31) ok = isRightHanded;
 
 	return ok ? PASS : FAIL;
 }
 
 void main() {
-	const int TILES = 25;
+	const int TILES = 32;
 	ivec2 cell = ivec2(floor(vec2(texcoord.x * 16.0, (1.0 - texcoord.y) * 9.0)));
 	int tile = cell.x + cell.y * 16;
 	vec3 color = texture2D(colortex0, texcoord).rgb;

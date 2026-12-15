@@ -83,6 +83,8 @@ public class ShadowRenderer {
 	private final boolean shouldRenderEntities;
 	private final boolean shouldRenderPlayer;
 	private final boolean shouldRenderBlockEntities;
+	private final boolean shouldRenderLightBlockEntities;
+	private final PackShadowDirectives shadowDirectives;
 	private final float sunPathRotation;
 	private final RenderBuffers buffers;
 	private final RenderBuffersExt renderBuffersExt;
@@ -119,6 +121,8 @@ public class ShadowRenderer {
 		this.shouldRenderEntities = shadowDirectives.shouldRenderEntities();
 		this.shouldRenderPlayer = shadowDirectives.shouldRenderPlayer();
 		this.shouldRenderBlockEntities = shadowDirectives.shouldRenderBlockEntities();
+		this.shouldRenderLightBlockEntities = shadowDirectives.shouldRenderLightBlockEntities();
+		this.shadowDirectives = shadowDirectives;
 
 		debugStringOverall = "half plane = " + halfPlaneLength + " meters @ " + resolution + "x" + resolution;
 
@@ -445,7 +449,7 @@ public class ShadowRenderer {
 		profiler.pop();
 	}
 
-	private void renderBlockEntities(MultiBufferSource.BufferSource bufferSource, PoseStack modelView, double cameraX, double cameraY, double cameraZ, float tickDelta, boolean hasEntityFrustum) {
+	private void renderBlockEntities(MultiBufferSource.BufferSource bufferSource, PoseStack modelView, double cameraX, double cameraY, double cameraZ, float tickDelta, boolean hasEntityFrustum, boolean lightsOnly) {
 		profiler.push("build blockentities");
 
 		int shadowBlockEntities = 0;
@@ -456,6 +460,10 @@ public class ShadowRenderer {
 		}
 
 		for (BlockEntity entity : visibleBlockEntities) {
+			if (lightsOnly && entity.getBlockState().getLightEmission() == 0) {
+				continue;
+			}
+
 			BlockPos pos = entity.getBlockPos();
 			if (hasEntityFrustum) {
 				if (culler.isCulled(pos.getX() - 1, pos.getY() - 1, pos.getZ() - 1, pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1)) {
@@ -503,7 +511,7 @@ public class ShadowRenderer {
 			// If FOV is not null, the pack wants a perspective based projection matrix. (This is to support legacy packs)
 			projMatrix = ShadowMatrices.createPerspectiveMatrix(this.fov);
 		} else {
-			projMatrix = ShadowMatrices.createOrthoMatrix(halfPlaneLength);
+			projMatrix = ShadowMatrices.createOrthoMatrix(shadowDirectives, halfPlaneLength);
 		}
 
 		PROJECTION = new Matrix4f();
@@ -607,8 +615,8 @@ public class ShadowRenderer {
 			renderPlayerEntity(levelRenderer, entityShadowFrustum, bufferSource, modelView, cameraX, cameraY, cameraZ, tickDelta);
 		}
 
-		if (shouldRenderBlockEntities) {
-			renderBlockEntities(bufferSource, modelView, cameraX, cameraY, cameraZ, tickDelta, hasEntityFrustum);
+		if (shouldRenderBlockEntities || shouldRenderLightBlockEntities) {
+			renderBlockEntities(bufferSource, modelView, cameraX, cameraY, cameraZ, tickDelta, hasEntityFrustum, !shouldRenderBlockEntities);
 		}
 
 		profiler.popPush("draw entities");
@@ -692,7 +700,7 @@ public class ShadowRenderer {
 	}
 
 	private String getBlockEntitiesDebugString() {
-		return shouldRenderBlockEntities ? (renderedShadowBlockEntities + "/" + Minecraft.getInstance().level.blockEntityList.size()) : "disabled by pack";
+		return shouldRenderBlockEntities || shouldRenderLightBlockEntities ? (renderedShadowBlockEntities + "/" + Minecraft.getInstance().level.blockEntityList.size()) : "disabled by pack";
 	}
 
 	private static class MipmapPass {

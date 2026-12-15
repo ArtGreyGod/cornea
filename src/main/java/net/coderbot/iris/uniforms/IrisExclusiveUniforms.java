@@ -6,7 +6,15 @@ import net.coderbot.iris.gl.uniform.UniformUpdateFrequency;
 import net.coderbot.iris.gui.option.IrisVideoSettings;
 import net.coderbot.iris.mixin.DimensionTypeAccessor;
 import net.coderbot.iris.vendored.joml.Math;
+import net.coderbot.iris.block_rendering.BlockRenderingSettings;
+import net.coderbot.iris.mixin.GameRendererAccessor;
 import net.coderbot.iris.vendored.joml.Vector3d;
+import net.coderbot.iris.vendored.joml.Vector3f;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jetbrains.annotations.Nullable;
 import net.coderbot.iris.vendored.joml.Vector3f;
 import net.coderbot.iris.vendored.joml.Vector4f;
 import net.minecraft.client.Minecraft;
@@ -35,6 +43,10 @@ public class IrisExclusiveUniforms {
 		uniforms.uniform1f(UniformUpdateFrequency.PER_TICK, "maxPlayerHunger", () -> 20);
 		uniforms.uniform1f(UniformUpdateFrequency.PER_TICK, "currentPlayerAir", IrisExclusiveUniforms::getCurrentAir);
 		uniforms.uniform1f(UniformUpdateFrequency.PER_TICK, "maxPlayerAir", IrisExclusiveUniforms::getMaxAir);
+		uniforms.uniform1f(UniformUpdateFrequency.PER_TICK, "currentPlayerArmor", IrisExclusiveUniforms::getCurrentArmor);
+		uniforms.uniform1f(UniformUpdateFrequency.PER_TICK, "maxPlayerArmor", () -> 50);
+		uniforms.uniform1i(UniformUpdateFrequency.PER_FRAME, "currentSelectedBlockId", IrisExclusiveUniforms::getCurrentSelectedBlockId);
+		uniforms.uniform3f(UniformUpdateFrequency.PER_FRAME, "currentSelectedBlockPos", IrisExclusiveUniforms::getCurrentSelectedBlockPos);
 		uniforms.uniform1b(UniformUpdateFrequency.PER_FRAME, "firstPersonCamera", IrisExclusiveUniforms::isFirstPersonCamera);
 		uniforms.uniform1b(UniformUpdateFrequency.PER_TICK, "isSpectator", IrisExclusiveUniforms::isSpectator);
 		uniforms.uniform3d(UniformUpdateFrequency.PER_FRAME, "eyePosition", IrisExclusiveUniforms::getEyePosition);
@@ -42,7 +54,7 @@ public class IrisExclusiveUniforms {
 			return CameraUniforms.getUnshiftedCameraPosition().sub(getEyePosition());
 		});
 		uniforms.uniform3d(UniformUpdateFrequency.PER_FRAME, "playerLookVector", () -> {
-			return JomlConversions.fromVec3(Minecraft.getInstance().getCameraEntity().getLookAngle());
+			return JomlConversions.fromVec3(Minecraft.getInstance().getCameraEntity().getViewVector(CapturedRenderingState.INSTANCE.getTickDelta()));
 		});
 		uniforms.uniform3d(UniformUpdateFrequency.PER_FRAME, "playerBodyVector", () -> {
 			return JomlConversions.fromVec3(Minecraft.getInstance().getCameraEntity().getForward());
@@ -98,6 +110,55 @@ public class IrisExclusiveUniforms {
 		}
 
 		return Minecraft.getInstance().player.getMaxAirSupply();
+	}
+
+	private static float getCurrentArmor() {
+		if (Minecraft.getInstance().player == null || !Minecraft.getInstance().gameMode.getPlayerMode().isSurvival()) {
+			return -1;
+		}
+
+		return Minecraft.getInstance().player.getArmorValue() / 50.0f;
+	}
+
+	/**
+	 * @return the position of the block with an outline around it, or null if there is none
+	 */
+	@Nullable
+	private static BlockPos getSelectedBlock() {
+		Minecraft client = Minecraft.getInstance();
+		HitResult hitResult = client.hitResult;
+
+		if (client.level == null || !((GameRendererAccessor) client.gameRenderer).invokeShouldRenderBlockOutline()
+				|| hitResult == null || hitResult.getType() != HitResult.Type.BLOCK) {
+			return null;
+		}
+
+		return ((BlockHitResult) hitResult).getBlockPos();
+	}
+
+	private static int getCurrentSelectedBlockId() {
+		BlockPos pos = getSelectedBlock();
+
+		if (pos != null && BlockRenderingSettings.INSTANCE.getBlockStateIds() != null) {
+			BlockState state = Minecraft.getInstance().level.getBlockState(pos);
+
+			if (!state.isAir() && Minecraft.getInstance().level.getWorldBorder().isWithinBounds(pos)) {
+				return BlockRenderingSettings.INSTANCE.getBlockStateIds().getInt(state);
+			}
+		}
+
+		return 0;
+	}
+
+	private static Vector3f getCurrentSelectedBlockPos() {
+		BlockPos pos = getSelectedBlock();
+
+		if (pos == null) {
+			return new Vector3f(-256.0f);
+		}
+
+		Vec3 center = Vec3.atCenterOf(pos).subtract(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+		return new Vector3f((float) center.x, (float) center.y, (float) center.z);
 	}
 
 	private static float getMaxHealth() {

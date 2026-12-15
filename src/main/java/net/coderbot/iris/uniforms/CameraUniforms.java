@@ -3,6 +3,8 @@ package net.coderbot.iris.uniforms;
 import net.coderbot.iris.JomlConversions;
 import net.coderbot.iris.gl.uniform.UniformHolder;
 import net.coderbot.iris.vendored.joml.Vector3d;
+import net.coderbot.iris.vendored.joml.Vector3f;
+import net.coderbot.iris.vendored.joml.Vector3i;
 import net.minecraft.client.Minecraft;
 
 import static net.coderbot.iris.gl.uniform.UniformUpdateFrequency.ONCE;
@@ -25,7 +27,11 @@ public class CameraUniforms {
 			.uniform1f(PER_FRAME, "far", CameraUniforms::getRenderDistanceInBlocks)
 			.uniform3d(PER_FRAME, "cameraPosition", tracker::getCurrentCameraPosition)
 			.uniform1f(PER_FRAME, "eyeAltitude", tracker::getCurrentCameraPositionY)
-			.uniform3d(PER_FRAME, "previousCameraPosition", tracker::getPreviousCameraPosition);
+			.uniform3d(PER_FRAME, "previousCameraPosition", tracker::getPreviousCameraPosition)
+			.uniform3i(PER_FRAME, "cameraPositionInt", () -> getCameraPositionInt(getUnshiftedCameraPosition()))
+			.uniform3f(PER_FRAME, "cameraPositionFract", () -> getCameraPositionFract(getUnshiftedCameraPosition()))
+			.uniform3i(PER_FRAME, "previousCameraPositionInt", () -> getCameraPositionInt(tracker.getPreviousCameraPositionUnshifted()))
+			.uniform3f(PER_FRAME, "previousCameraPositionFract", () -> getCameraPositionFract(tracker.getPreviousCameraPositionUnshifted()));
 	}
 
 	private static int getRenderDistanceInBlocks() {
@@ -35,6 +41,15 @@ public class CameraUniforms {
 
 	public static Vector3d getUnshiftedCameraPosition() {
 		return JomlConversions.fromVec3(client.gameRenderer.getMainCamera().getPosition());
+	}
+
+	private static Vector3f getCameraPositionFract(Vector3d position) {
+		return new Vector3f((float) (position.x - Math.floor(position.x)), (float) (position.y - Math.floor(position.y)),
+				(float) (position.z - Math.floor(position.z)));
+	}
+
+	private static Vector3i getCameraPositionInt(Vector3d position) {
+		return new Vector3i((int) Math.floor(position.x), (int) Math.floor(position.y), (int) Math.floor(position.z));
 	}
 
 	static class CameraPositionTracker {
@@ -49,6 +64,8 @@ public class CameraUniforms {
 
 		private Vector3d previousCameraPosition = new Vector3d();
 		private Vector3d currentCameraPosition = new Vector3d();
+		private Vector3d previousCameraPositionUnshifted = new Vector3d();
+		private Vector3d currentCameraPositionUnshifted = new Vector3d();
 		private final Vector3d shift = new Vector3d();
 
 		CameraPositionTracker(FrameUpdateNotifier notifier) {
@@ -56,6 +73,9 @@ public class CameraUniforms {
 		}
 
 		private void update() {
+			previousCameraPositionUnshifted = currentCameraPositionUnshifted;
+			currentCameraPositionUnshifted = getUnshiftedCameraPosition();
+
 			previousCameraPosition = currentCameraPosition;
 			currentCameraPosition = getUnshiftedCameraPosition().add(shift);
 
@@ -102,6 +122,10 @@ public class CameraUniforms {
 
 		public Vector3d getCurrentCameraPosition() {
 			return currentCameraPosition;
+		}
+
+		public Vector3d getPreviousCameraPositionUnshifted() {
+			return previousCameraPositionUnshifted;
 		}
 
 		public Vector3d getPreviousCameraPosition() {

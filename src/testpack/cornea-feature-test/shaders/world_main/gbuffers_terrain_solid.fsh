@@ -1,11 +1,15 @@
-#version 120
-uniform sampler2D texture;
+#version 410 compatibility
+uniform sampler2D gtexture;
 uniform sampler2D lightmap;
-varying vec2 texcoord;
-varying vec2 lmcoord;
-varying vec4 color;
+in vec2 texcoord;
+in vec2 lmcoord;
+in vec4 color;
+in float tessellated;
 /* RENDERTARGETS: 0,4 */
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outMark;
+
 void main() {
-	gl_FragData[0] = texture2D(texture, texcoord) * texture2D(lightmap, lmcoord) * color;
-	gl_FragData[1] = vec4(1.0, 0.0, 0.0, 1.0);
+	outColor = texture(gtexture, texcoord) * texture(lightmap, lmcoord) * color;
+	outMark = vec4(tessellated, 0.0, 0.0, 1.0);
 }

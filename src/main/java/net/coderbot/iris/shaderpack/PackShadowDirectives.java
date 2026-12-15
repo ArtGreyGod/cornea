@@ -1,5 +1,6 @@
 package net.coderbot.iris.shaderpack;
 
+import net.coderbot.iris.shadow.ShadowMatrices;
 import com.google.common.collect.ImmutableList;
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -27,6 +28,9 @@ public class PackShadowDirectives {
 	private float voxelDistance;
 	private float distanceRenderMul;
 	private float entityShadowDistanceMul;
+	private float nearPlane;
+	private float farPlane;
+	private final boolean shouldRenderLightBlockEntities;
 	private boolean explicitRenderDistance;
 	private float intervalSize;
 
@@ -73,6 +77,9 @@ public class PackShadowDirectives {
 		// the shadow matrices.
 		this.distanceRenderMul = -1.0f;
 		this.entityShadowDistanceMul = 1.0f;
+		this.nearPlane = ShadowMatrices.NEAR;
+		this.farPlane = ShadowMatrices.FAR;
+		this.shouldRenderLightBlockEntities = properties.getShadowLightBlockEntities().orElse(false);
 		this.explicitRenderDistance = false;
 
 		// By default, a shadow interval size of 2 meters is used. This means that the shadow camera will be snapped to
@@ -102,6 +109,9 @@ public class PackShadowDirectives {
 		this.voxelDistance = shadowDirectives.voxelDistance;
 		this.distanceRenderMul = shadowDirectives.distanceRenderMul;
 		this.entityShadowDistanceMul = shadowDirectives.entityShadowDistanceMul;
+		this.nearPlane = shadowDirectives.nearPlane;
+		this.farPlane = shadowDirectives.farPlane;
+		this.shouldRenderLightBlockEntities = shadowDirectives.shouldRenderLightBlockEntities;
 		this.explicitRenderDistance = shadowDirectives.explicitRenderDistance;
 		this.intervalSize = shadowDirectives.intervalSize;
 		this.shouldRenderTerrain = shadowDirectives.shouldRenderTerrain;
@@ -133,6 +143,20 @@ public class PackShadowDirectives {
 
 	public float getDistanceRenderMul() {
 		return distanceRenderMul;
+	}
+
+	/** -1 means that it should follow the render distance. */
+	public float getNearPlane() {
+		return nearPlane;
+	}
+
+	/** -1 means that it should follow the render distance. */
+	public float getFarPlane() {
+		return farPlane;
+	}
+
+	public boolean shouldRenderLightBlockEntities() {
+		return shouldRenderLightBlockEntities;
 	}
 
 	public float getEntityShadowDistanceMul() {
@@ -192,6 +216,8 @@ public class PackShadowDirectives {
 
 		directives.acceptCommentFloatDirective("SHADOWHPL", distance -> this.distance = distance);
 		directives.acceptConstFloatDirective("shadowDistance", distance -> this.distance = distance);
+		directives.acceptConstFloatDirective("shadowNearPlane", nearPlane -> this.nearPlane = nearPlane);
+		directives.acceptConstFloatDirective("shadowFarPlane", farPlane -> this.farPlane = farPlane);
 		directives.acceptConstFloatDirective("voxelDistance", distance -> this.voxelDistance = distance);
 
 		directives.acceptConstFloatDirective("entityShadowDistanceMul", distance -> this.entityShadowDistanceMul = distance);

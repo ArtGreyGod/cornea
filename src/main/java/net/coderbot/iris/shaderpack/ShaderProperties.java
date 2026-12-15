@@ -93,7 +93,11 @@ public class ShaderProperties {
 	// TODO: private Map<String, String> optifineVersionRequirements;
 	// TODO: Parse custom uniforms / variables
 	private final Object2ObjectMap<String, AlphaTestOverride> alphaTestOverrides = new Object2ObjectOpenHashMap<>();
-	private final Object2FloatMap<String> viewportScaleOverrides = new Object2FloatOpenHashMap<>();
+	private final Object2ObjectMap<String, ViewportData> viewportScaleOverrides = new Object2ObjectOpenHashMap<>();
+	private final Object2ObjectMap<String, IndirectPointer> indirectPointers = new Object2ObjectOpenHashMap<>();
+	private OptionalBoolean shadowLightBlockEntities = OptionalBoolean.DEFAULT;
+	private OptionalBoolean skipAllRendering = OptionalBoolean.DEFAULT;
+	private OptionalBoolean occlusionCulling = OptionalBoolean.DEFAULT;
 	private final Object2ObjectMap<String, TextureScaleOverride> textureScaleOverrides = new Object2ObjectOpenHashMap<>();
 	private final Object2ObjectMap<String, BlendModeOverride> blendModeOverrides = new Object2ObjectOpenHashMap<>();
 	private final Object2ObjectMap<String, ArrayList<BufferBlendInformation>> bufferBlendOverrides = new Object2ObjectOpenHashMap<>();
@@ -159,7 +163,7 @@ public class ShaderProperties {
 			if ("shadow.culling".equals(key)) {
 				if ("false".equals(value)) {
 					shadowCulling = ShadowCullState.DISTANCE;
-				} else if ("true".equals(value)) {
+				} else if ("true".equals(value) || "1".equals(value)) {
 					shadowCulling = ShadowCullState.ADVANCED;
 				} else if ("reversed".equals(value)) {
 					shadowCulling = ShadowCullState.REVERSED;
@@ -174,6 +178,9 @@ public class ShaderProperties {
 			handleBooleanDirective(key, value, "shadowTerrain", bool -> shadowTerrain = bool);
 			handleBooleanDirective(key, value, "shadowTranslucent", bool -> shadowTranslucent = bool);
 			handleBooleanDirective(key, value, "shadowEntities", bool -> shadowEntities = bool);
+			handleBooleanDirective(key, value, "shadowLightBlockEntities", bool -> shadowLightBlockEntities = bool);
+			handleBooleanDirective(key, value, "occlusion.culling", bool -> occlusionCulling = bool);
+			handleBooleanDirective(key, value, "skipAllRendering", bool -> skipAllRendering = bool);
 			handleBooleanDirective(key, value, "shadowPlayer", bool -> shadowPlayer = bool);
 			handleBooleanDirective(key, value, "shadowBlockEntities", bool -> shadowBlockEntities = bool);
 			handleBooleanDirective(key, value, "underwaterOverlay", bool -> underwaterOverlay = bool);
@@ -213,16 +220,32 @@ public class ShaderProperties {
 			// TODO: Custom uniforms
 
 			handlePassDirective("scale.", key, value, pass -> {
-				float scale;
+				float scale, offsetX = 0.0f, offsetY = 0.0f;
 
 				try {
-					scale = Float.parseFloat(value);
-				} catch (NumberFormatException e) {
+					String[] parts = value.split(" ");
+					scale = Float.parseFloat(parts[0]);
+
+					if (parts.length > 1) {
+						offsetX = Float.parseFloat(parts[1]);
+						offsetY = Float.parseFloat(parts[2]);
+					}
+				} catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
 					Iris.logger.error("Unable to parse scale directive for " + pass + ": " + value, e);
 					return;
 				}
 
-				viewportScaleOverrides.put(pass, scale);
+				viewportScaleOverrides.put(pass, new ViewportData(scale, offsetX, offsetY));
+			});
+
+			handlePassDirective("indirect.", key, value, pass -> {
+				try {
+					String[] locations = value.split(" ");
+
+					indirectPointers.put(pass, new IndirectPointer(Integer.parseInt(locations[0]), Long.parseLong(locations[1])));
+				} catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+					Iris.logger.fatal("Failed to parse indirect command for " + pass + "! " + value);
+				}
 			});
 
 			handlePassDirective("size.buffer.", key, value, pass -> {
@@ -336,14 +359,14 @@ public class ShaderProperties {
 
 			handlePassDirective("bufferObject.", key, value, index -> {
 				int trueIndex;
-				int trueSize;
+				long trueSize;
 				boolean isRelative;
 				float scaleX, scaleY;
 				String[] parts = value.split(" ");
 				if (parts.length == 1) {
 					try {
 						trueIndex = Integer.parseInt(index);
-						trueSize = Integer.parseInt(value);
+						trueSize = Long.parseLong(value);
 					} catch (NumberFormatException e) {
 						Iris.logger.error("Number format exception parsing SSBO index/size!", e);
 						return;
@@ -359,7 +382,7 @@ public class ShaderProperties {
 					// Assume it's a long one
 					try {
 						trueIndex = Integer.parseInt(index);
-						trueSize = Integer.parseInt(parts[0]);
+						trueSize = Long.parseLong(parts[0]);
 						isRelative = Boolean.parseBoolean(parts[1]);
 						scaleX = Float.parseFloat(parts[2]);
 						scaleY = Float.parseFloat(parts[3]);
@@ -563,9 +586,9 @@ public class ShaderProperties {
 	}
 
 	private static void handleBooleanValue(String key, String value, BooleanConsumer handler) {
-		if ("true".equals(value)) {
+		if ("true".equals(value) || "1".equals(value)) {
 			handler.accept(true);
-		} else if ("false".equals(value)) {
+		} else if ("false".equals(value) || "0".equals(value)) {
 			handler.accept(false);
 		} else {
 			Iris.logger.warn("Unexpected value for boolean key " + key + " in shaders.properties: got " + value + ", but expected either true or false");
@@ -577,9 +600,9 @@ public class ShaderProperties {
 			return;
 		}
 
-		if ("true".equals(value)) {
+		if ("true".equals(value) || "1".equals(value)) {
 			handler.accept(OptionalBoolean.TRUE);
-		} else if ("false".equals(value)) {
+		} else if ("false".equals(value) || "0".equals(value)) {
 			handler.accept(OptionalBoolean.FALSE);
 		} else {
 			Iris.logger.warn("Unexpected value for boolean key " + key + " in shaders.properties: got " + value + ", but expected either true or false");
@@ -794,7 +817,23 @@ public class ShaderProperties {
 		return alphaTestOverrides;
 	}
 
-	public Object2FloatMap<String> getViewportScaleOverrides() {
+	public Object2ObjectMap<String, IndirectPointer> getIndirectPointers() {
+		return indirectPointers;
+	}
+
+	public OptionalBoolean getShadowLightBlockEntities() {
+		return shadowLightBlockEntities;
+	}
+
+	public OptionalBoolean skipAllRendering() {
+		return skipAllRendering;
+	}
+
+	public OptionalBoolean getOcclusionCulling() {
+		return occlusionCulling;
+	}
+
+	public Object2ObjectMap<String, ViewportData> getViewportScaleOverrides() {
 		return viewportScaleOverrides;
 	}
 

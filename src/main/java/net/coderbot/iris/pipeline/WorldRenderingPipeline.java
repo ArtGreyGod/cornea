@@ -56,6 +56,8 @@ public interface WorldRenderingPipeline {
 	boolean shouldDisableVanillaEntityShadows();
 	boolean shouldDisableDirectionalShading();
 	boolean shouldDisableFrustumCulling();
+	boolean shouldDisableOcclusionCulling();
+	boolean skipAllRendering();
 	CloudSetting getCloudSetting();
 	boolean shouldRenderUnderwaterOverlay();
 	boolean shouldRenderVignette();

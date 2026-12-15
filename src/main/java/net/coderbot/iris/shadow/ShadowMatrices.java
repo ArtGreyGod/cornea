@@ -1,5 +1,7 @@
 package net.coderbot.iris.shadow;
 
+import net.coderbot.iris.shaderpack.PackShadowDirectives;
+import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
 import com.mojang.math.Vector3f;
@@ -7,22 +9,37 @@ import com.mojang.math.Vector3f;
 import java.nio.FloatBuffer;
 
 public class ShadowMatrices {
-	private static final float NEAR = 0.05f;
-	private static final float FAR = 256.0f;
+	// The shadow camera sits at the player since Iris 1.7, instead of 100 blocks away.
+	public static final float NEAR = -100.05f;
+	public static final float FAR = 156.0f;
+
+	private static final float PERSPECTIVE_NEAR = 0.05f;
+	private static final float PERSPECTIVE_FAR = 256.0f;
 
 	// NB: These matrices are in column-major order, not row-major order like what you'd expect!
 
-	public static float[] createOrthoMatrix(float halfPlaneLength) {
+	public static float[] createOrthoMatrix(float halfPlaneLength, float nearPlane, float farPlane) {
 		return new float[] {
 				// column 1
 				1.0f / halfPlaneLength, 0f, 0f, 0f,
 				// column 2
 				0f, 1.0f / halfPlaneLength, 0f, 0f,
 				// column 3
-				0f, 0f, 2.0f / (NEAR - FAR), 0f,
+				0f, 0f, 2.0f / (nearPlane - farPlane), 0f,
 				// column 4
-				0f, 0f, -(FAR + NEAR) / (FAR - NEAR), 1f
+				0f, 0f, -(farPlane + nearPlane) / (farPlane - nearPlane), 1f
 		};
+	}
+
+	/**
+	 * Creates the projection matrix that the shader pack asks for.
+	 */
+	public static float[] createOrthoMatrix(PackShadowDirectives directives, float halfPlaneLength) {
+		float renderDistance = Minecraft.getInstance().options.renderDistance * 16;
+
+		return createOrthoMatrix(halfPlaneLength,
+				directives.getNearPlane() == -1.0f ? -renderDistance : directives.getNearPlane(),
+				directives.getFarPlane() == -1.0f ? renderDistance : directives.getFarPlane());
 	}
 
 	public static float[] createPerspectiveMatrix(float fov) {
@@ -34,9 +51,9 @@ public class ShadowMatrices {
 				// column 2
 				0f, yScale, 0f, 0f,
 				// column 3
-				0f, 0f, (FAR + NEAR) / (NEAR - FAR), -1.0F,
+				0f, 0f, (PERSPECTIVE_FAR + PERSPECTIVE_NEAR) / (PERSPECTIVE_NEAR - PERSPECTIVE_FAR), -1.0F,
 				// column 4
-				0f, 0f, 2.0F * FAR * NEAR / (NEAR - FAR), 1f
+				0f, 0f, 2.0F * PERSPECTIVE_FAR * PERSPECTIVE_NEAR / (PERSPECTIVE_NEAR - PERSPECTIVE_FAR), 1f
 		};
 	}
 
@@ -52,7 +69,6 @@ public class ShadowMatrices {
 		target.last().normal().setIdentity();
 		target.last().pose().setIdentity();
 
-		target.last().pose().multiply(Matrix4f.createTranslateMatrix(0.0f, 0.0f, -100.0f));
 		target.mulPose(Vector3f.XP.rotationDegrees(90.0F));
 		target.mulPose(Vector3f.ZP.rotationDegrees(skyAngle * -360.0f));
 		target.mulPose(Vector3f.XP.rotationDegrees(sunPathRotation));
@@ -106,7 +122,7 @@ public class ShadowMatrices {
 					0f, 0f, -1.000390648841858f, 1f
 			};
 
-			test("ortho projection hpl=32", expected, createOrthoMatrix(32.0f));
+			test("ortho projection hpl=32", expected, createOrthoMatrix(32.0f, 0.05f, 256.0f));
 
 			// const float shadowDistance = 110.0;
 			// /* SHADOWHPL:110.0 */
@@ -117,7 +133,7 @@ public class ShadowMatrices {
 					0, 0, -1.000390648841858f, 1
 			};
 
-			test("ortho projection hpl=110", expected110, createOrthoMatrix(110.0f));
+			test("ortho projection hpl=110", expected110, createOrthoMatrix(110.0f, 0.05f, 256.0f));
 
 			float[] expected90Proj = new float[] {
 					1.0f, 0.0f, 0.0f, 0.0f,

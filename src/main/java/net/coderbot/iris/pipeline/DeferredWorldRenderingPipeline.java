@@ -21,6 +21,7 @@ import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.blending.AlphaTestOverride;
 import net.coderbot.iris.gl.blending.BlendModeOverride;
 import net.coderbot.iris.gl.blending.BufferBlendOverride;
+import net.coderbot.iris.gl.buffer.FilledIndirectPointer;
 import net.coderbot.iris.gl.buffer.ShaderStorageBufferHolder;
 import net.coderbot.iris.gl.framebuffer.GlFramebuffer;
 import net.coderbot.iris.gl.image.GlImage;
@@ -175,6 +176,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private static ShaderPack lastPackWithWarning;
 	private final ShaderPack pack;
 	private final boolean frustumCulling;
+	private final boolean occlusionCulling;
+	private final boolean skipAllRendering;
 	private final boolean separateHardwareSamplers;
 	private final Set<GlImage> customImages;
 	private final GlImage[] clearImages;
@@ -206,6 +209,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		this.shouldRenderPrepareBeforeShadow = programs.getPackDirectives().isPrepareBeforeShadow();
 		this.oldLighting = programs.getPackDirectives().isOldLighting();
 		this.frustumCulling = programs.getPackDirectives().shouldUseFrustumCulling();
+		this.occlusionCulling = programs.getPackDirectives().shouldUseOcclusionCulling();
+		this.skipAllRendering = programs.getPackDirectives().skipAllRendering();
 		this.pack = programs.getPack();
 		this.separateHardwareSamplers = pack.hasFeature(FeatureFlags.SEPARATE_HARDWARE_SAMPLERS);
 		this.updateNotifier = new FrameUpdateNotifier();
@@ -279,7 +284,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		}
 
 		BlockRenderingSettings.INSTANCE.setBlockStateIds(
-				BlockMaterialMapping.createBlockStateIdMap(programs.getPack().getIdMap().getBlockProperties()));
+				BlockMaterialMapping.createBlockStateIdMap(programs.getPack().getIdMap().getBlockProperties(), programs.getPack().getIdMap().getTagEntries()));
 		BlockRenderingSettings.INSTANCE.setBlockTypeIds(BlockMaterialMapping.createBlockTypeMap(programs.getPack().getIdMap().getBlockRenderTypeMap()));
 
 		BlockRenderingSettings.INSTANCE.setEntityIds(programs.getPack().getIdMap().getEntityIdMap());
@@ -315,32 +320,32 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		ShaderPrinter.resetPrintState();
 
-		this.beginRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getBegin(), programs.getBeginCompute(), renderTargets,
+		this.beginRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getBegin(), programs.getBeginCompute(), renderTargets, shaderStorageBufferHolder,
 				customTextureManager.getNoiseTexture(), updateNotifier, centerDepthSampler, flipper, shadowTargetsSupplier,
 			TextureStage.BEGIN, customTextureManager.getCustomTextureIdMap(TextureStage.BEGIN),
 			customTextureManager.getIrisCustomTextures(), customImages, programs.getPackDirectives().getExplicitFlips("begin_pre"), customUniforms);
 
 		flippedBeforeShadow = flipper.snapshot();
 
-		this.prepareRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getPrepare(), programs.getPrepareCompute(), renderTargets,
+		this.prepareRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getPrepare(), programs.getPrepareCompute(), renderTargets, shaderStorageBufferHolder,
 				customTextureManager.getNoiseTexture(), updateNotifier, centerDepthSampler, flipper, shadowTargetsSupplier,
 			TextureStage.PREPARE, customTextureManager.getCustomTextureIdMap(TextureStage.PREPARE),
 			customTextureManager.getIrisCustomTextures(), customImages, programs.getPackDirectives().getExplicitFlips("prepare_pre"), customUniforms);
 
 		flippedAfterPrepare = flipper.snapshot();
 
-		this.deferredRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getDeferred(), programs.getDeferredCompute(), renderTargets,
+		this.deferredRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getDeferred(), programs.getDeferredCompute(), renderTargets, shaderStorageBufferHolder,
 				customTextureManager.getNoiseTexture(), updateNotifier, centerDepthSampler, flipper, shadowTargetsSupplier,
 			TextureStage.DEFERRED, customTextureManager.getCustomTextureIdMap(TextureStage.DEFERRED), customTextureManager.getIrisCustomTextures(), customImages,
 				programs.getPackDirectives().getExplicitFlips("deferred_pre"), customUniforms);
 
 		flippedAfterTranslucent = flipper.snapshot();
 
-		this.compositeRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getComposite(), programs.getCompositeCompute(), renderTargets,
+		this.compositeRenderer = new CompositeRenderer(this, programs.getPackDirectives(), programs.getComposite(), programs.getCompositeCompute(), renderTargets, shaderStorageBufferHolder,
 				customTextureManager.getNoiseTexture(), updateNotifier, centerDepthSampler, flipper, shadowTargetsSupplier,
 			TextureStage.COMPOSITE_AND_FINAL, customTextureManager.getCustomTextureIdMap(TextureStage.COMPOSITE_AND_FINAL),
 			customTextureManager.getIrisCustomTextures(), customImages, programs.getPackDirectives().getExplicitFlips("composite_pre"), customUniforms);
-		this.finalPassRenderer = new FinalPassRenderer(this, programs, renderTargets, customTextureManager.getNoiseTexture(), updateNotifier, flipper.snapshot(),
+		this.finalPassRenderer = new FinalPassRenderer(this, programs, renderTargets, customTextureManager.getNoiseTexture(), shaderStorageBufferHolder, updateNotifier, flipper.snapshot(),
 				centerDepthSampler, shadowTargetsSupplier,
 				customTextureManager.getCustomTextureIdMap(TextureStage.COMPOSITE_AND_FINAL), customTextureManager.getIrisCustomTextures(), customImages,
 			this.compositeRenderer.getFlippedAtLeastOnceFinal(), customUniforms);
@@ -361,6 +366,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				ProgramId.EntitiesTrans, ProgramId.EntitiesTrans, ProgramId.EntitiesTrans,
 				null, ProgramId.Particles, ProgramId.Particles,
 				null, ProgramId.ParticlesTrans, ProgramId.ParticlesTrans,
+				ProgramId.Lightning, ProgramId.Lightning, ProgramId.Lightning,
 				null, ProgramId.ArmorGlint, ProgramId.ArmorGlint,
 				null, ProgramId.SpiderEyes, ProgramId.SpiderEyes,
 				ProgramId.Hand, ProgramId.Hand, ProgramId.Hand,
@@ -440,7 +446,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			if (programs.getPackDirectives().getShadowDirectives().isShadowEnabled().orElse(true)) {
 				Program shadowProgram = table.match(RenderCondition.SHADOW, new InputAvailability(true, true, true)).getProgram();
 
-				this.shadowCompositeRenderer = new ShadowCompositeRenderer(this, programs.getPackDirectives(), programs.getShadowComposite(), programs.getShadowCompCompute(), this.shadowRenderTargets, customTextureManager.getNoiseTexture(), updateNotifier,
+				this.shadowCompositeRenderer = new ShadowCompositeRenderer(this, programs.getPackDirectives(), programs.getShadowComposite(), programs.getShadowCompCompute(), this.shadowRenderTargets, shaderStorageBufferHolder, customTextureManager.getNoiseTexture(), updateNotifier,
 					customTextureManager.getCustomTextureIdMap(TextureStage.SHADOWCOMP), customImages, programs.getPackDirectives().getExplicitFlips("shadowcomp_pre"), customTextureManager.getIrisCustomTextures(), customUniforms);
 				this.shadowRenderer = new ShadowRenderer(programs.getShadow().orElse(null),
 					programs.getPackDirectives(), shadowRenderTargets, customUniforms, separateHardwareSamplers);
@@ -582,6 +588,16 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	}
 
 	@Override
+	public boolean shouldDisableOcclusionCulling() {
+		return !occlusionCulling;
+	}
+
+	@Override
+	public boolean skipAllRendering() {
+		return skipAllRendering;
+	}
+
+	@Override
 	public boolean shouldDisableFrustumCulling() {
 		return !frustumCulling;
 	}
@@ -646,6 +662,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 				return RenderCondition.BEACON_BEAM;
 			} else if (special == SpecialCondition.ENTITY_EYES) {
 				return RenderCondition.ENTITY_EYES;
+			} else if (special == SpecialCondition.LIGHTNING) {
+				return RenderCondition.LIGHTNING;
 			} else if (special == SpecialCondition.GLINT) {
 				return RenderCondition.GLINT;
 			}
@@ -756,6 +774,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		Map<PatchShaderType, String> transformed = TransformPatcher.patchAttributes(
 			source.getVertexSource().orElseThrow(NullPointerException::new),
 			source.getGeometrySource().orElse(null),
+			source.getTessControlSource().orElse(null),
+			source.getTessEvalSource().orElse(null),
 			source.getFragmentSource().orElseThrow(NullPointerException::new),
 			availability, customTextureMap);
 		String vertex = transformed.get(PatchShaderType.VERTEX);
@@ -764,8 +784,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 		ShaderPrinter.printProgram(source.getName()).addSources(transformed).print();
 
-		ProgramBuilder builder = ProgramBuilder.begin(source.getName(), vertex, geometry, fragment,
-			IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS);
+		ProgramBuilder builder = ProgramBuilder.begin(source.getName(), vertex, geometry, transformed.get(PatchShaderType.TESS_CONTROL),
+			transformed.get(PatchShaderType.TESS_EVAL), fragment, IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS);
 
 		return createPassInner(builder, source.getParent().getPack().getIdMap(), source.getDirectives(), source.getParent().getPackDirectives(), availability, shadow, id);
 	}
@@ -1219,7 +1239,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			programs[i] = builder.buildCompute();
 			customUniforms.mapholderToPass(builder, programs[i]);
 
-			programs[i].setWorkGroupInfo(source.getWorkGroupRelative(), source.getWorkGroups());
+			programs[i].setWorkGroupInfo(source.getWorkGroupRelative(), source.getWorkGroups(), FilledIndirectPointer.basedOff(shaderStorageBufferHolder, source.getIndirectPointer()));
 		}
 
 		return programs;

@@ -17,6 +17,8 @@ import net.coderbot.iris.uniforms.IrisTimeUniforms;
 import net.coderbot.iris.uniforms.IrisTimeUniforms;
 import net.coderbot.iris.uniforms.SystemTimeUniforms;
 import net.minecraft.client.Camera;
+import net.coderbot.iris.pipeline.ShadowRenderer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.renderer.GameRenderer;
@@ -75,6 +77,7 @@ public class MixinLevelRenderer {
 		Program.unbind();
 
 		pipeline = Iris.getPipelineManager().preparePipeline(Iris.getCurrentDimension());
+		Minecraft.getInstance().smartCull = !pipeline.shouldDisableOcclusionCulling();
 		pipeline.beginLevelRendering();
 	}
 
@@ -100,6 +103,22 @@ public class MixinLevelRenderer {
 		}
 
 		return new Frustum(modelView, projection);
+	}
+
+	// Packs that trace rays through their own copy of the world don't need the normal one. The shadow pass still runs.
+	@Inject(method = "renderChunkLayer", at = @At("HEAD"), cancellable = true)
+	private void iris$skipChunks(RenderType renderType, PoseStack poseStack, double cameraX, double cameraY, double cameraZ, CallbackInfo ci) {
+		if (pipeline != null && pipeline.skipAllRendering() && !ShadowRenderer.ACTIVE) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "renderEntity", at = @At("HEAD"), cancellable = true)
+	private void iris$skipEntities(Entity entity, double cameraX, double cameraY, double cameraZ, float tickDelta,
+								   PoseStack poseStack, MultiBufferSource bufferSource, CallbackInfo ci) {
+		if (pipeline != null && pipeline.skipAllRendering() && !ShadowRenderer.ACTIVE) {
+			ci.cancel();
+		}
 	}
 
 	// Setup shadow terrain & render shadows before the main terrain setup. We need to do things in this order to

@@ -8,7 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
-public class BlockEntry {
+public class BlockEntry implements Entry {
 	private final NamespacedId id;
 	private final Map<String, String> propertyPredicates;
 
@@ -23,7 +23,16 @@ public class BlockEntry {
 	 * @param entry The string representation of the entry. Must not be empty.
 	 */
 	@NotNull
-	public static BlockEntry parse(@NotNull String entry) {
+	public static Entry parse(@NotNull String entry) {
+		if (entry.startsWith("%") && entry.length() > 1) {
+			BlockEntry block = parseBlock(entry.substring(1));
+			return new TagEntry(block.id, block.propertyPredicates);
+		}
+
+		return parseBlock(entry);
+	}
+
+	private static BlockEntry parseBlock(String entry) {
 		if (entry.isEmpty()) {
 			throw new IllegalArgumentException("Called BlockEntry::parse with an empty string");
 		}

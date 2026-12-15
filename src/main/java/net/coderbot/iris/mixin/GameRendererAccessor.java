@@ -19,5 +19,8 @@ public interface GameRendererAccessor {
 	void invokeBobView(PoseStack poseStack, float tickDelta);
 
 	@Invoker
+	boolean invokeShouldRenderBlockOutline();
+
+	@Invoker
 	void invokeBobHurt(PoseStack poseStack, float tickDelta);
 }

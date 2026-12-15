@@ -37,6 +37,8 @@ public class PackDirectives {
 	private boolean voxelizeLightBlocks;
 	private boolean separateEntityDraws;
 	private boolean frustumCulling;
+	private boolean occlusionCulling;
+	private boolean skipAllRendering;
 	private boolean oldLighting;
 	private boolean concurrentCompute;
 	private boolean oldHandLight;
@@ -76,6 +78,8 @@ public class PackDirectives {
 		voxelizeLightBlocks = properties.getVoxelizeLightBlocks().orElse(false);
 		separateEntityDraws = properties.getSeparateEntityDraws().orElse(false);
 		frustumCulling = properties.getFrustumCulling().orElse(true);
+		occlusionCulling = properties.getOcclusionCulling().orElse(true);
+		skipAllRendering = properties.skipAllRendering().orElse(false);
 		oldLighting = properties.getOldLighting().orElse(false);
 		supportsColorCorrection = properties.supportsColorCorrection().orElse(false);
 		concurrentCompute = properties.getConcurrentCompute().orElse(false);
@@ -95,6 +99,8 @@ public class PackDirectives {
 		voxelizeLightBlocks = directives.voxelizeLightBlocks;
 		separateEntityDraws = directives.separateEntityDraws;
 		frustumCulling = directives.frustumCulling;
+		occlusionCulling = directives.occlusionCulling;
+		skipAllRendering = directives.skipAllRendering;
 		oldLighting = directives.oldLighting;
 		concurrentCompute = directives.concurrentCompute;
 		explicitFlips = directives.explicitFlips;
@@ -299,5 +305,13 @@ public class PackDirectives {
 		}
 
 		return scale;
+	}
+
+	public boolean shouldUseOcclusionCulling() {
+		return occlusionCulling;
+	}
+
+	public boolean skipAllRendering() {
+		return skipAllRendering;
 	}
 }

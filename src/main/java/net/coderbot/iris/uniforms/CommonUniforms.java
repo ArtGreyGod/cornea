@@ -23,7 +23,9 @@ import net.coderbot.iris.vendored.joml.Vector4f;
 import net.coderbot.iris.vendored.joml.Vector4i;
 import net.irisshaders.iris.api.v0.item.IrisItemLightProvider;
 import net.minecraft.client.Minecraft;
+import net.coderbot.iris.mixinterface.LocalPlayerInterface;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -132,6 +134,12 @@ public final class CommonUniforms {
 			.uniform1b(PER_FRAME, "is_burning", () -> client.player != null && client.player.isOnFire())
 			.uniform1b(PER_FRAME, "is_on_ground", CommonUniforms::isOnGround)
 			.uniform1f(ONCE, "pi", () -> Math.PI)
+			.uniform1b(PER_FRAME, "isRightHanded", () -> client.options.mainHand == HumanoidArm.RIGHT)
+			.uniform1b(PER_FRAME, "heavyFog", () -> client.gui.getBossOverlay().shouldCreateWorldFog())
+			.uniform1f(PER_TICK, "constantMood", CommonUniforms::getConstantMood)
+			// The darkness effect came with 1.19, but packs use these in custom uniforms.
+			.uniform1f(ONCE, "darknessFactor", () -> 0.0F)
+			.uniform1f(ONCE, "darknessLightFactor", () -> 0.0F)
 			.uniform1f(PER_FRAME, "blindness", CommonUniforms::getBlindness)
 			.uniform1f(PER_FRAME, "nightVision", CommonUniforms::getNightVision)
 			// TODO: Do we need to clamp this to avoid fullbright breaking shaders? Or should shaders be able to detect
@@ -153,6 +161,14 @@ public final class CommonUniforms {
 			.uniform1f(PER_TICK, "wetness", new SmoothedFloat(directives.getWetnessHalfLife(), directives.getDrynessHalfLife(), CommonUniforms::getRainStrength, updateNotifier))
 			.uniform3d(PER_FRAME, "skyColor", CommonUniforms::getSkyColor)
 			.uniform3d(PER_FRAME, "fogColor", CapturedRenderingState.INSTANCE::getFogColor);
+	}
+
+	private static float getConstantMood() {
+		if (!(client.cameraEntity instanceof LocalPlayer)) {
+			return 0.0F;
+		}
+
+		return Math.min(1.0F, Math.max(0.0F, ((LocalPlayerInterface) client.cameraEntity).iris$getConstantMood()));
 	}
 
 	private static boolean isOnGround() {
