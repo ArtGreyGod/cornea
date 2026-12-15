@@ -42,7 +42,6 @@ class CoreInputTransformer {
 		replaceInput(t, root, "textureMatrix", "gl_TextureMatrix[0]");
 		// Chunks are positioned with the model view matrix, or by Pupil's own translation.
 		replaceInput(t, root, "chunkOffset", "vec3(0.0)");
-		replaceInput(t, root, "alphaTestRef", "iris_ffAlphaTestRef");
 
 		if (type == PatchShaderType.VERTEX) {
 			replaceInput(t, root, "vaPosition", "gl_Vertex.xyz");

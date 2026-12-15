@@ -197,6 +197,12 @@ public class CoreProfileTransformer {
 		replaceBuiltinVaryings(t, tree, root, type, usedVaryings);
 		replaceUniforms(t, tree, root);
 
+		// Packs can do the alpha test by themselves with this uniform.
+		if (snapshot(root, "alphaTestRef").stream().anyMatch(id -> id.getParent() instanceof DeclarationMember)) {
+			removeGlobalDeclaration(root, "alphaTestRef");
+			root.rename("alphaTestRef", "iris_ffAlphaTestRef");
+		}
+
 		if (root.identifierIndex.has("iris_ffAlphaTestRef")) {
 			declareOnce(t, tree, root, "iris_ffAlphaTestRef", "uniform float iris_ffAlphaTestRef;");
 		}

@@ -8,6 +8,7 @@ import net.coderbot.iris.mixin.DimensionTypeAccessor;
 import net.coderbot.iris.vendored.joml.Math;
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
 import net.coderbot.iris.mixin.GameRendererAccessor;
+import net.coderbot.iris.mixin.LevelRendererAccessor;
 import net.coderbot.iris.vendored.joml.Vector3d;
 import net.coderbot.iris.vendored.joml.Vector3f;
 import net.minecraft.core.BlockPos;
@@ -50,6 +51,9 @@ public class IrisExclusiveUniforms {
 		uniforms.uniform1b(UniformUpdateFrequency.PER_FRAME, "firstPersonCamera", IrisExclusiveUniforms::isFirstPersonCamera);
 		uniforms.uniform1b(UniformUpdateFrequency.PER_TICK, "isSpectator", IrisExclusiveUniforms::isSpectator);
 		uniforms.uniform3d(UniformUpdateFrequency.PER_FRAME, "eyePosition", IrisExclusiveUniforms::getEyePosition);
+		// How far the vanilla clouds have moved
+		uniforms.uniform1f(UniformUpdateFrequency.PER_FRAME, "cloudTime", () ->
+			(((LevelRendererAccessor) Minecraft.getInstance().levelRenderer).iris$getTicks() + CapturedRenderingState.INSTANCE.getTickDelta()) * 0.03F);
 		uniforms.uniform3d(UniformUpdateFrequency.PER_FRAME, "relativeEyePosition", () -> {
 			return CameraUniforms.getUnshiftedCameraPosition().sub(getEyePosition());
 		});
