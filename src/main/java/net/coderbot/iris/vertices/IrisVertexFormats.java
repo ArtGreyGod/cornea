@@ -7,6 +7,8 @@ import com.mojang.blaze3d.vertex.VertexFormatElement;
 
 public class IrisVertexFormats {
 	public static final VertexFormatElement ENTITY_ELEMENT;
+	/** SYNC: CoreProfileTransformer.replaceEntityIds */
+	public static final int ENTITY_ID_LOCATION = 10;
 	public static final VertexFormatElement ENTITY_ID_ELEMENT;
 	public static final VertexFormatElement MID_TEXTURE_ELEMENT;
 	public static final VertexFormatElement TANGENT_ELEMENT;
@@ -19,7 +21,7 @@ public class IrisVertexFormats {
 	static {
 		ENTITY_ELEMENT = new VertexFormatElement(11, VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.GENERIC, 2);
 		// Upstream reuses location 11. It has its own here, so that programs can tell it apart from mc_Entity.
-		ENTITY_ID_ELEMENT = new VertexFormatElement(10, VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.GENERIC, 3);
+		ENTITY_ID_ELEMENT = new VertexFormatElement(ENTITY_ID_LOCATION, VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.GENERIC, 3);
 		MID_TEXTURE_ELEMENT = new VertexFormatElement(12, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, 2);
 		TANGENT_ELEMENT = new VertexFormatElement(13, VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.GENERIC, 4);
 		MID_BLOCK_ELEMENT = new VertexFormatElement(14, VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.GENERIC, 3);

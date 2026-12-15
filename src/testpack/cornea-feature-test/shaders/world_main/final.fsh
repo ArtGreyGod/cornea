@@ -33,6 +33,10 @@ uniform sampler2DShadow shadowtex0HW;
 #endif
 
 uniform int heightLimit;
+uniform ivec3 currentDate;
+uniform ivec3 currentTime;
+uniform bool is_on_ground;
+uniform int cfNewerBiome;
 uniform int bedrockLevel;
 
 uniform float cfOne;
@@ -109,11 +113,16 @@ int check(int tile) {
 	}
 	if (tile == 20) ok = heightLimit == 256 && bedrockLevel == 0;
 
+	if (tile == 21) ok = true; // This file is only loaded if dimension.properties works
+	if (tile == 22) ok = currentDate.x > 2000 && currentDate.y >= 1 && currentDate.y <= 12 && currentTime.x < 24;
+	if (tile == 23) ok = is_on_ground;
+	if (tile == 24) ok = cfNewerBiome == 2;
+
 	return ok ? PASS : FAIL;
 }
 
 void main() {
-	const int TILES = 21;
+	const int TILES = 25;
 	ivec2 cell = ivec2(floor(vec2(texcoord.x * 16.0, (1.0 - texcoord.y) * 9.0)));
 	int tile = cell.x + cell.y * 16;
 	vec3 color = texture2D(colortex0, texcoord).rgb;

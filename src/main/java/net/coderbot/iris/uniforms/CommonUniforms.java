@@ -74,6 +74,7 @@ public final class CommonUniforms {
 		new CelestialUniforms(directives.getSunPathRotation()).addCelestialUniforms(uniforms);
 		IdMapUniforms.addIdMapUniforms(updateNotifier, uniforms, idMap, directives.isOldHandLight());
 		IrisExclusiveUniforms.addIrisExclusiveUniforms(uniforms);
+		IrisTimeUniforms.addTimeUniforms(uniforms);
 		MatrixUniforms.addMatrixUniforms(uniforms, directives);
 		generalCommonUniforms(uniforms, updateNotifier, directives);
 	}
@@ -129,6 +130,7 @@ public final class CommonUniforms {
 			.uniform1b(PER_FRAME, "is_hurt", () -> client.player != null && client.player.hurtTime > 0)
 			.uniform1b(PER_FRAME, "is_invisible", () -> client.player != null && client.player.isInvisible())
 			.uniform1b(PER_FRAME, "is_burning", () -> client.player != null && client.player.isOnFire())
+			.uniform1b(PER_FRAME, "is_on_ground", CommonUniforms::isOnGround)
 			.uniform1f(ONCE, "pi", () -> Math.PI)
 			.uniform1f(PER_FRAME, "blindness", CommonUniforms::getBlindness)
 			.uniform1f(PER_FRAME, "nightVision", CommonUniforms::getNightVision)
@@ -151,6 +153,10 @@ public final class CommonUniforms {
 			.uniform1f(PER_TICK, "wetness", new SmoothedFloat(directives.getWetnessHalfLife(), directives.getDrynessHalfLife(), CommonUniforms::getRainStrength, updateNotifier))
 			.uniform3d(PER_FRAME, "skyColor", CommonUniforms::getSkyColor)
 			.uniform3d(PER_FRAME, "fogColor", CapturedRenderingState.INSTANCE::getFogColor);
+	}
+
+	private static boolean isOnGround() {
+		return client.player != null && client.player.isOnGround();
 	}
 
 	private static Vector3d getSkyColor() {

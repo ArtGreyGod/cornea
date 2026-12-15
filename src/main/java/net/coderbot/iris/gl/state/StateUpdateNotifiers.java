@@ -1,5 +1,7 @@
 package net.coderbot.iris.gl.state;
 
+import java.util.function.IntSupplier;
+
 /**
  * Holds some standard update notifiers for various elements of GL state. Currently, this class has a few listeners for
  * fog-related values.

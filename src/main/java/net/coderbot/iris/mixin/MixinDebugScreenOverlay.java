@@ -58,9 +58,9 @@ public abstract class MixinDebugScreenOverlay {
 
 		messages.add(3, "Direct Buffers: +" + iris$humanReadableByteCountBin(iris$directPool.getMemoryUsed()));
 
-		if (!Iris.isSodiumInstalled()) {
-			messages.add(3, "Native Memory: +" + iris$humanReadableByteCountBin(iris$getNativeMemoryUsage()));
-		}
+		//if (!Iris.isSodiumInstalled()) {
+		//	messages.add(3, "Native Memory: +" + iris$humanReadableByteCountBin(iris$getNativeMemoryUsage()));
+		//}
 	}
 
 	@Inject(method = "getGameInformation", at = @At("RETURN"))

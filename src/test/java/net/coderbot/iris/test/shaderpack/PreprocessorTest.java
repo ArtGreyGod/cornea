@@ -42,7 +42,8 @@ public class PreprocessorTest {
 		String line = "test= <empty> #[Comment]";
 
 		// This needs to be handled properly for Oceano shaders to work right
-		Assertions.assertEquals(line + "\n", PropertiesPreprocessor.preprocessSource(line,
+		// NB: since Iris 1.6.5, hash characters are dropped, because other lines are preprocessed, too.
+		Assertions.assertEquals("test= <empty> [Comment]\n", PropertiesPreprocessor.preprocessSource(line,
 			IrisTests.TEST_ENVIRONMENT_DEFINES));
 	}
 

@@ -145,6 +145,11 @@ public class IrisRenderSystem {
         GL30C.glUniform3f(location, v0, v1, v2);
 	}
 
+	public static void uniform3i(int location, int v0, int v1, int v2) {
+		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
+		GL30C.glUniform3i(location, v0, v1, v2);
+	}
+
 	public static void uniform4f(int location, float v0, float v1, float v2, float v3) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
         GL30C.glUniform4f(location, v0, v1, v2, v3);
@@ -314,11 +319,13 @@ public class IrisRenderSystem {
 	public static void disableBufferBlend(int buffer) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
 		GL30C.glDisablei(GL30C.GL_BLEND, buffer);
+		((BooleanStateExtended) GlStateManagerAccessor.getBLEND().mode).setUnknownState();
 	}
 
 	public static void enableBufferBlend(int buffer) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
 		GL30C.glEnablei(GL30C.GL_BLEND, buffer);
+		((BooleanStateExtended) GlStateManagerAccessor.getBLEND().mode).setUnknownState();
 	}
 
 	public static void blendFuncSeparatei(int buffer, int srcRGB, int dstRGB, int srcAlpha, int dstAlpha) {

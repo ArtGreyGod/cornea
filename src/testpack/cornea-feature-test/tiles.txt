@@ -19,3 +19,7 @@ rendered_armor_id
 higher_shadowcolor
 separate_hardware_samplers
 world_info_uniforms
+dimension_properties
+date_uniforms
+on_ground_uniform
+newer_biome_names
