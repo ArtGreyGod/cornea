@@ -63,7 +63,7 @@ public class MixinChunkRebuildTask {
 		if (bufferBuilder instanceof BlockSensitiveBufferBuilder) {
 			lastBufferBuilder = ((BlockSensitiveBufferBuilder) bufferBuilder);
 			// TODO: We're using createLegacyBlock? That seems like something that Mojang wants to deprecate.
-			lastBufferBuilder.beginBlock(resolveBlockId(fluidState.createLegacyBlock()), ExtendedDataHelper.FLUID_RENDER_TYPE, pos.getX() & 0xF, pos.getY() & 0xF, pos.getZ() & 0xF);
+			lastBufferBuilder.beginBlock(resolveBlockId(fluidState.createLegacyBlock()), ExtendedDataHelper.FLUID_RENDER_TYPE, (byte) blockState.getLightEmission(), pos.getX() & 0xF, pos.getY() & 0xF, pos.getZ() & 0xF);
 		}
 	}
 
@@ -79,7 +79,7 @@ public class MixinChunkRebuildTask {
 	private void iris$onRenderBlock(float cameraX, float cameraY, float cameraZ, ChunkRenderDispatcher.CompiledChunk data, ChunkBufferBuilderPack buffers, CallbackInfoReturnable<Set<BlockEntity>> cir, int i, BlockPos origin, BlockPos corner, VisGraph visGraph, Set<BlockEntity> blockEntities, RenderChunkRegion region, PoseStack poseStack, Random random, BlockRenderDispatcher dispatcher, Iterator<BlockPos> posIterator, BlockPos pos, BlockState blockState, Block block, FluidState fluidState, RenderType renderType, BufferBuilder bufferBuilder) {
 		if (bufferBuilder instanceof BlockSensitiveBufferBuilder) {
 			lastBufferBuilder = ((BlockSensitiveBufferBuilder) bufferBuilder);
-			lastBufferBuilder.beginBlock(resolveBlockId(blockState), ExtendedDataHelper.BLOCK_RENDER_TYPE, pos.getX() & 0xF, pos.getY() & 0xF, pos.getZ() & 0xF);
+			lastBufferBuilder.beginBlock(resolveBlockId(blockState), ExtendedDataHelper.BLOCK_RENDER_TYPE, (byte) blockState.getLightEmission(), pos.getX() & 0xF, pos.getY() & 0xF, pos.getZ() & 0xF);
 		}
 	}
 

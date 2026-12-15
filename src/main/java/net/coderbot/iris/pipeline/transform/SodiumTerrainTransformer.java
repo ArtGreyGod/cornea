@@ -25,7 +25,9 @@ class SodiumTerrainTransformer {
 			Root root,
 			Parameters parameters) {
 		switch (parameters.type) {
-			// For Sodium patching, treat fragment and geometry the same
+			// For Sodium patching, treat everything after the vertex stage the same
+			case TESS_CONTROL:
+			case TESS_EVAL:
 			case FRAGMENT:
 			case GEOMETRY:
 				transformFragment(t, tree, root, parameters);

@@ -9,12 +9,14 @@ import net.coderbot.iris.shaderpack.texture.TextureStage;
 
 class AttributeParameters extends Parameters {
 	public final boolean hasGeometry;
+	public final boolean hasTessellation;
 	public final InputAvailability inputs;
 
-	public AttributeParameters(Patch patch, boolean hasGeometry, InputAvailability inputs,
+	public AttributeParameters(Patch patch, boolean hasGeometry, boolean hasTessellation, InputAvailability inputs,
 							   Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
 		super(patch, TextureStage.GBUFFERS_AND_SHADOW, textureMap);
 		this.hasGeometry = hasGeometry;
+		this.hasTessellation = hasTessellation;
 		this.inputs = inputs;
 	}
 
@@ -23,6 +25,7 @@ class AttributeParameters extends Parameters {
 		final int prime = 31;
 		int result = super.hashCode();
 		result = prime * result + (hasGeometry ? 1231 : 1237);
+		result = prime * result + (hasTessellation ? 1231 : 1237);
 		result = prime * result + ((inputs == null) ? 0 : inputs.hashCode());
 		return result;
 	}
@@ -36,7 +39,7 @@ class AttributeParameters extends Parameters {
 		if (getClass() != obj.getClass())
 			return false;
 		AttributeParameters other = (AttributeParameters) obj;
-		if (hasGeometry != other.hasGeometry)
+		if (hasGeometry != other.hasGeometry || hasTessellation != other.hasTessellation)
 			return false;
 		if (inputs == null) {
 			if (other.inputs != null)

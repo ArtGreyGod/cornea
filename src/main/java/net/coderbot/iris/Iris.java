@@ -369,7 +369,8 @@ public class Iris {
 		resetShaderPackOptions = false;
 
 		try {
-			currentPack = new ShaderPack(shaderPackPath, changedConfigs, IrisDefines.createIrisReplacements());
+			currentPack = new ShaderPack(shaderPackPath, changedConfigs, IrisDefines.createIrisReplacements(),
+				IrisDefines.createFeatureDefines());
 
 			MutableOptionValues changedConfigsValues = currentPack.getShaderPackOptions().getOptionValues().mutableCopy();
 

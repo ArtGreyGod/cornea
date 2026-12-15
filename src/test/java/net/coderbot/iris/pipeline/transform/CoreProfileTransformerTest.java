@@ -28,11 +28,11 @@ public class CoreProfileTransformerTest {
 	}
 
 	private static String vertex(String source) {
-		return normalize(TransformPatcher.patchAttributes(source, null, FRAGMENT, ALL, NO_TEXTURES).get(PatchShaderType.VERTEX));
+		return normalize(TransformPatcher.patchAttributes(source, null, null, null, FRAGMENT, ALL, NO_TEXTURES).get(PatchShaderType.VERTEX));
 	}
 
 	private static String fragment(String source) {
-		return normalize(TransformPatcher.patchAttributes(VERTEX, null, source, ALL, NO_TEXTURES).get(PatchShaderType.FRAGMENT));
+		return normalize(TransformPatcher.patchAttributes(VERTEX, null, null, null, source, ALL, NO_TEXTURES).get(PatchShaderType.FRAGMENT));
 	}
 
 	private static String compositeFragment(String source) {
@@ -203,7 +203,7 @@ public class CoreProfileTransformerTest {
 	void linksBuiltinVaryingsAcrossStages() {
 		Map<PatchShaderType, String> result = TransformPatcher.patchAttributes(
 				"#version 120\nvoid main() { gl_Position = ftransform(); gl_FrontColor = gl_Color; gl_TexCoord[0] = gl_MultiTexCoord0; }",
-				null,
+				null, null, null,
 				"#version 120\nuniform sampler2D tex;\nvoid main() { gl_FragData[0] = texture2D(tex, gl_TexCoord[0].st) * gl_Color * gl_FogFragCoord; }",
 				ALL, NO_TEXTURES);
 		String vertex = normalize(result.get(PatchShaderType.VERTEX));
@@ -230,11 +230,49 @@ public class CoreProfileTransformerTest {
 	void sodiumTerrainKeepsItsOwnAttributes() {
 		Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				"#version 120\nvarying vec4 color;\nvoid main() { gl_Position = ftransform(); color = gl_Color; }",
-				null, FRAGMENT, NO_TEXTURES);
+				null, null, null, FRAGMENT, NO_TEXTURES);
 		String vertex = normalize(result.get(PatchShaderType.VERTEX));
 		assertContains(vertex, "in vec3 iris_Pos;");
 		assertContains(vertex, "in vec4 iris_Color;");
 		assertLacks(vertex, "iris_ffVertex");
 		assertContains(normalize(result.get(PatchShaderType.FRAGMENT)), "iris_ffAlphaTestRef");
+	}
+
+	@Test
+	void coreProfileInputsBecomeLegacyOnes() {
+		String vertex = vertex("#version 330 core\n"
+				+ "in vec3 vaPosition;\nin ivec2 vaUV2;\nuniform mat4 modelViewMatrix, projectionMatrix;\nuniform vec3 chunkOffset;\nout vec2 light;\n"
+				+ "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(vaPosition + chunkOffset, 1.0); light = vaUV2; }");
+
+		assertLacks(vertex, "vaPosition");
+		assertContains(vertex, "iris_ffProjectionMatrix*iris_ffModelViewMatrix");
+		assertContains(vertex, "ivec2(iris_ffMultiTexCoord");
+		assertContains(vertex, "#version 410 core");
+	}
+
+	@Test
+	void entityIdsComeFromTheVertexAttribute() {
+		Map<PatchShaderType, String> result = TransformPatcher.patchAttributes(VERTEX, null, null, null,
+				"#version 120\nuniform int entityId, blockEntityId;\nvoid main() { gl_FragData[0] = vec4(entityId, blockEntityId, 0.0, 1.0); }",
+				ALL, NO_TEXTURES);
+		String fragment = normalize(result.get(PatchShaderType.FRAGMENT));
+
+		assertContains(fragment, "vec4(iris_entityInfo.x,iris_entityInfo.y");
+		assertLacks(fragment, "uniform int entityId");
+		assertContains(normalize(result.get(PatchShaderType.VERTEX)), "layout(location=10)in vec3 iris_Entity;");
+	}
+
+	@Test
+	void entityDataPassesThroughTessellation() {
+		Map<PatchShaderType, String> result = TransformPatcher.patchAttributes("#version 410 compatibility\nvoid main() { gl_Position = ftransform(); }", null,
+				"#version 410 compatibility\nlayout(vertices = 3) out;\nvoid main() { gl_TessLevelInner[0] = 1.0; }",
+				"#version 410 compatibility\nlayout(triangles) in;\nvoid main() { gl_Position = gl_in[0].gl_Position; }",
+				"#version 410 compatibility\nuniform vec4 entityColor;\nuniform int entityId;\nout vec4 outColor0;\nvoid main() { outColor0 = entityColor * entityId; }",
+				ALL, NO_TEXTURES);
+		String fragment = normalize(result.get(PatchShaderType.FRAGMENT));
+
+		assertContains(fragment, "entityColorTES*iris_entityInfoTES.x");
+		assertContains(fragment, "layout(location=0)out vec4 outColor0;");
+		assertContains(normalize(result.get(PatchShaderType.TESS_EVAL)), "patch in ivec3 iris_entityInfoTCS;");
 	}
 }

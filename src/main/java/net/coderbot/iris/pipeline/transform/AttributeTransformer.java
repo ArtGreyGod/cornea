@@ -142,6 +142,20 @@ class AttributeTransformer {
 					// will be
 					// zero if there is no hit flash, we try to emulate that here
 					"entityColor.rgb *= float(entityColor.a != 0.0);");
+		} else if (parameters.type.glShaderType == ShaderType.TESSELATION_CONTROL) {
+			root.replaceReferenceExpressions(t, "entityColor", "entityColor[gl_InvocationID]");
+
+			tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_FUNCTIONS,
+					"patch out vec4 entityColorTCS;",
+					"in vec4 entityColor[];");
+			tree.prependMain(t, "entityColorTCS = entityColor[gl_InvocationID];");
+		} else if (parameters.type.glShaderType == ShaderType.TESSELATION_EVAL) {
+			root.replaceReferenceExpressions(t, "entityColor", "entityColorTCS");
+
+			tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_FUNCTIONS,
+					"out vec4 entityColorTES;",
+					"patch in vec4 entityColorTCS;");
+			tree.prependMain(t, "entityColorTES = entityColorTCS;");
 		} else if (parameters.type.glShaderType == ShaderType.GEOMETRY) {
 			// replace read references to grab the color from the first vertex.
 			root.replaceReferenceExpressions(t, "entityColor", "entityColor[0]");
@@ -152,6 +166,10 @@ class AttributeTransformer {
 			tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_FUNCTIONS,
 					"in vec4 entityColor[];");
 			tree.prependMain(t, "entityColorGS = entityColor[0];");
+
+			if (parameters.hasTessellation) {
+				root.rename("entityColor", "entityColorTES");
+			}
 		} else if (parameters.type.glShaderType == ShaderType.FRAGMENT) {
 			tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
 					"varying vec4 entityColor;");
@@ -159,6 +177,8 @@ class AttributeTransformer {
 			// Different output name to avoid a name collision in the geometry shader.
 			if (parameters.hasGeometry) {
 				root.rename("entityColor", "entityColorGS");
+			} else if (parameters.hasTessellation) {
+				root.rename("entityColor", "entityColorTES");
 			}
 		}
 	}

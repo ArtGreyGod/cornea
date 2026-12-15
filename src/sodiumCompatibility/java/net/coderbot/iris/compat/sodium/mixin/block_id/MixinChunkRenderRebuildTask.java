@@ -50,7 +50,7 @@ public class MixinChunkRenderRebuildTask {
 	private RenderType iris$wrapGetBlockLayer(BlockState blockState, ChunkRenderCacheLocal cache,
 											  ChunkBuildBuffers buffers, CancellationSource cancellationSource) {
 		if (buffers instanceof ChunkBuildBuffersExt) {
-			((ChunkBuildBuffersExt) buffers).iris$setMaterialId(blockState, ExtendedDataHelper.BLOCK_RENDER_TYPE);
+			((ChunkBuildBuffersExt) buffers).iris$setMaterialId(blockState, ExtendedDataHelper.BLOCK_RENDER_TYPE, (byte) blockState.getLightEmission());
 		}
 
 		return ItemBlockRenderTypes.getChunkRenderType(blockState);
@@ -63,7 +63,8 @@ public class MixinChunkRenderRebuildTask {
 	private RenderType iris$wrapGetFluidLayer(FluidState fluidState, ChunkRenderCacheLocal cache,
 											  ChunkBuildBuffers buffers, CancellationSource cancellationSource) {
 		if (buffers instanceof ChunkBuildBuffersExt) {
-			((ChunkBuildBuffersExt) buffers).iris$setMaterialId(fluidState.createLegacyBlock(), ExtendedDataHelper.FLUID_RENDER_TYPE);
+			((ChunkBuildBuffersExt) buffers).iris$setMaterialId(fluidState.createLegacyBlock(), ExtendedDataHelper.FLUID_RENDER_TYPE,
+					(byte) fluidState.createLegacyBlock().getLightEmission());
 		}
 
 		return ItemBlockRenderTypes.getRenderLayer(fluidState);

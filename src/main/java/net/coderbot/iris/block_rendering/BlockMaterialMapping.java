@@ -8,6 +8,10 @@ import net.coderbot.iris.Iris;
 import net.coderbot.iris.shaderpack.materialmap.BlockEntry;
 import net.coderbot.iris.shaderpack.materialmap.BlockRenderType;
 import net.coderbot.iris.shaderpack.materialmap.NamespacedId;
+import net.coderbot.iris.shaderpack.materialmap.TagEntry;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.tags.Tag;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
@@ -22,12 +26,20 @@ import java.util.List;
 import java.util.Map;
 
 public class BlockMaterialMapping {
-	public static Object2IntMap<BlockState> createBlockStateIdMap(Int2ObjectMap<List<BlockEntry>> blockPropertiesMap) {
+	public static Object2IntMap<BlockState> createBlockStateIdMap(Int2ObjectMap<List<BlockEntry>> blockPropertiesMap,
+																   Int2ObjectMap<List<TagEntry>> tagPropertiesMap) {
 		Object2IntMap<BlockState> blockStateIds = new Object2IntOpenHashMap<>();
 
 		blockPropertiesMap.forEach((intId, entries) -> {
 			for (BlockEntry entry : entries) {
 				addBlockStates(entry, blockStateIds, intId);
+			}
+		});
+
+		// Only fills in the blocks that weren't listed by name.
+		tagPropertiesMap.forEach((intId, entries) -> {
+			for (TagEntry entry : entries) {
+				addTag(entry, blockStateIds, intId);
 			}
 		});
 
@@ -62,6 +74,24 @@ public class BlockMaterialMapping {
 		}
 	}
 
+	private static void addTag(TagEntry entry, Object2IntMap<BlockState> idMap, int intId) {
+		ClientPacketListener connection = Minecraft.getInstance().getConnection();
+		Tag<Block> tag = connection == null ? null : connection.getTags().getBlocks()
+				.getTag(new ResourceLocation(entry.id().getNamespace(), entry.id().getName()));
+
+		if (tag == null) {
+			if (connection != null && !connection.getTags().getBlocks().getAvailableTags().isEmpty()) {
+				Iris.logger.warn("Failed to find the tag " + entry.id());
+			}
+
+			return;
+		}
+
+		for (Block block : tag.getValues()) {
+			addBlockStates(block, Registry.BLOCK.getKey(block), entry.propertyPredicates(), idMap, intId);
+		}
+	}
+
 	private static void addBlockStates(BlockEntry entry, Object2IntMap<BlockState> idMap, int intId) {
 		NamespacedId id = entry.getId();
 		ResourceLocation resourceLocation = new ResourceLocation(id.getNamespace(), id.getName());
@@ -74,8 +104,11 @@ public class BlockMaterialMapping {
 			return;
 		}
 
-		Map<String, String> propertyPredicates = entry.getPropertyPredicates();
+		addBlockStates(block, resourceLocation, entry.getPropertyPredicates(), idMap, intId);
+	}
 
+	private static void addBlockStates(Block block, ResourceLocation resourceLocation, Map<String, String> propertyPredicates,
+									   Object2IntMap<BlockState> idMap, int intId) {
 		if (propertyPredicates.isEmpty()) {
 			// Just add all the states if there aren't any predicates
 			for (BlockState state : block.getStateDefinition().getPossibleStates()) {

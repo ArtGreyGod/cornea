@@ -147,18 +147,19 @@ public class CoreProfileTransformer {
 			}
 		}
 
-		if (!usedVaryings.isEmpty() && trees.get(PatchShaderType.GEOMETRY) != null) {
-			LOGGER.warn("A geometry shader is used together with built-in varyings such as gl_FogFragCoord; "
+		if (!usedVaryings.isEmpty() && (trees.get(PatchShaderType.GEOMETRY) != null || trees.get(PatchShaderType.TESS_EVAL) != null)) {
+			LOGGER.warn("A geometry or tessellation shader is used together with built-in varyings such as gl_FogFragCoord; "
 					+ "these can't be passed through it and will be missing in the fragment shader.");
 		}
 
 		boolean hasGeometry = trees.get(PatchShaderType.GEOMETRY) != null;
+		boolean hasTessellation = trees.get(PatchShaderType.TESS_EVAL) != null;
 		boolean usesEntityIds = trees.values().stream()
 				.anyMatch(tree -> Arrays.stream(ENTITY_IDS).anyMatch(name -> has(tree, name)));
 
 		trees.forEach((type, tree) -> {
 			if (tree != null) {
-				Root.indexBuildSession(tree, () -> transformStage(t, tree, tree.getRoot(), type, parameters, usedVaryings, hasGeometry, usesEntityIds));
+				Root.indexBuildSession(tree, () -> transformStage(t, tree, tree.getRoot(), type, parameters, usedVaryings, hasGeometry, hasTessellation, usesEntityIds));
 			}
 		});
 	}
@@ -169,7 +170,7 @@ public class CoreProfileTransformer {
 
 	private static void transformStage(ASTParser t, TranslationUnit tree, Root root, PatchShaderType type,
 									   Parameters parameters, Set<BuiltinVarying> usedVaryings, boolean hasGeometry,
-									   boolean usesEntityIds) {
+									   boolean hasTessellation, boolean usesEntityIds) {
 		upgradeVersion(tree);
 		removeCoreExtensions(root);
 		renameReservedWords(root);
@@ -177,7 +178,7 @@ public class CoreProfileTransformer {
 		upgradeTextureFunctions(root);
 
 		if (parameters.patch == Patch.ATTRIBUTES) {
-			replaceEntityIds(t, tree, root, type, hasGeometry, usesEntityIds);
+			replaceEntityIds(t, tree, root, type, hasGeometry, hasTessellation, usesEntityIds);
 		}
 
 		switch (type) {
@@ -209,30 +210,65 @@ public class CoreProfileTransformer {
 	 * without this attribute leave it at 0.
 	 */
 	private static void replaceEntityIds(ASTParser t, TranslationUnit tree, Root root, PatchShaderType type,
-										 boolean hasGeometry, boolean usesEntityIds) {
+										 boolean hasGeometry, boolean hasTessellation, boolean usesEntityIds) {
 		if (!usesEntityIds) {
 			return;
 		}
 
-		String info = type == PatchShaderType.GEOMETRY ? "iris_entityInfo[0]"
-				: type == PatchShaderType.FRAGMENT && hasGeometry ? "iris_entityInfoGS" : "iris_entityInfo";
+		// What the previous stage calls it. Every stage passes it on, and flat values come from a single vertex.
+		String afterVertex = hasTessellation ? "iris_entityInfoTES" : "iris_entityInfo";
+		String info;
+
+		switch (type) {
+			case TESS_CONTROL:
+				info = "iris_entityInfo[0]";
+				break;
+			case TESS_EVAL:
+				info = "iris_entityInfoTCS";
+				break;
+			case GEOMETRY:
+				info = afterVertex + "[0]";
+				break;
+			case FRAGMENT:
+				info = hasGeometry ? "iris_entityInfoGS" : afterVertex;
+				break;
+			default:
+				info = "iris_entityInfo";
+				break;
+		}
 
 		for (int i = 0; i < ENTITY_IDS.length; i++) {
 			removeGlobalDeclaration(root, ENTITY_IDS[i]);
 			root.replaceReferenceExpressions(t, ENTITY_IDS[i], info + "." + "xyz".charAt(i));
 		}
 
-		if (type == PatchShaderType.VERTEX) {
-			inject(t, tree, "flat out ivec3 iris_entityInfo;");
-			// SYNC: IrisVertexFormats.ENTITY_ID_ELEMENT
-			inject(t, tree, "layout(location = 10) in vec3 iris_Entity;");
-			tree.prependMain(t, "iris_entityInfo = ivec3(iris_Entity);");
-		} else if (type == PatchShaderType.GEOMETRY) {
-			inject(t, tree, "flat out ivec3 iris_entityInfoGS;");
-			inject(t, tree, "flat in ivec3 iris_entityInfo[];");
-			tree.prependMain(t, "iris_entityInfoGS = iris_entityInfo[0];");
-		} else if (type == PatchShaderType.FRAGMENT) {
-			inject(t, tree, "flat in ivec3 " + info + ";");
+		switch (type) {
+			case VERTEX:
+				inject(t, tree, "flat out ivec3 iris_entityInfo;");
+				// SYNC: IrisVertexFormats.ENTITY_ID_LOCATION
+				inject(t, tree, "layout(location = 10) in vec3 iris_Entity;");
+				tree.prependMain(t, "iris_entityInfo = ivec3(iris_Entity);");
+				break;
+			case TESS_CONTROL:
+				inject(t, tree, "patch out ivec3 iris_entityInfoTCS;");
+				inject(t, tree, "flat in ivec3 iris_entityInfo[];");
+				tree.prependMain(t, "iris_entityInfoTCS = iris_entityInfo[0];");
+				break;
+			case TESS_EVAL:
+				inject(t, tree, "flat out ivec3 iris_entityInfoTES;");
+				inject(t, tree, "patch in ivec3 iris_entityInfoTCS;");
+				tree.prependMain(t, "iris_entityInfoTES = iris_entityInfoTCS;");
+				break;
+			case GEOMETRY:
+				inject(t, tree, "flat out ivec3 iris_entityInfoGS;");
+				inject(t, tree, "flat in ivec3 " + afterVertex + "[];");
+				tree.prependMain(t, "iris_entityInfoGS = " + afterVertex + "[0];");
+				break;
+			case FRAGMENT:
+				inject(t, tree, "flat in ivec3 " + info + ";");
+				break;
+			default:
+				break;
 		}
 	}
 

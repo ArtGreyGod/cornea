@@ -10,6 +10,11 @@ public final class ExtendedDataHelper {
 		return ((int) (x * 64) & 0xFF) | (((int) (y * 64) & 0xFF) << 8) | (((int) (z * 64) & 0xFF) << 16);
 	}
 
+	/** The last byte is the light that the block emits, from 0 to 15. */
+	public static int computeMidBlock(float x, float y, float z, int localPosX, int localPosY, int localPosZ, byte lightEmission) {
+		return computeMidBlock(x, y, z, localPosX, localPosY, localPosZ) | (lightEmission & 0xFF) << 24;
+	}
+
 	public static int computeMidBlock(float x, float y, float z, int localPosX, int localPosY, int localPosZ) {
 		return packMidBlock(
 				localPosX + 0.5f - x,

@@ -1,19 +1,19 @@
 package net.coderbot.iris.gl.buffer;
 
 public final class ShaderStorageInfo {
-	private final int size;
+	private final long size;
 	private final boolean relative;
 	private final float scaleX;
 	private final float scaleY;
 
-	public ShaderStorageInfo(int size, boolean relative, float scaleX, float scaleY) {
+	public ShaderStorageInfo(long size, boolean relative, float scaleX, float scaleY) {
 		this.size = size;
 		this.relative = relative;
 		this.scaleX = scaleX;
 		this.scaleY = scaleY;
 	}
 
-	public int size() {
+	public long size() {
 		return size;
 	}
 

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.shaders.ProgramManager;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.gl.GlResource;
 import net.coderbot.iris.gl.IrisRenderSystem;
+import net.coderbot.iris.gl.buffer.FilledIndirectPointer;
 import net.coderbot.iris.pipeline.WorldRenderingPipeline;
 import net.coderbot.iris.uniforms.custom.CustomUniforms;
 import net.coderbot.iris.vendored.joml.Vector2f;
@@ -21,6 +22,7 @@ public final class ComputeProgram extends GlResource {
 	private float cachedWidth;
 	private float cachedHeight;
 	private Vector3i cachedWorkGroups;
+	private FilledIndirectPointer indirectPointer;
 
 	ComputeProgram(int program, ProgramUniforms uniforms, ProgramSamplers samplers, ProgramImages images) {
 		super(program);
@@ -32,7 +34,8 @@ public final class ComputeProgram extends GlResource {
 		this.images = images;
 	}
 
-	public void setWorkGroupInfo(Vector2f relativeWorkGroups, Vector3i absoluteWorkGroups) {
+	public void setWorkGroupInfo(Vector2f relativeWorkGroups, Vector3i absoluteWorkGroups, FilledIndirectPointer indirectPointer) {
+		this.indirectPointer = indirectPointer;
 		this.relativeWorkGroups = relativeWorkGroups;
 		this.absoluteWorkGroups = absoluteWorkGroups;
 	}
@@ -71,7 +74,13 @@ public final class ComputeProgram extends GlResource {
 			IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
 		}
 
-		IrisRenderSystem.dispatchCompute(getWorkGroups(width, height));
+		if (indirectPointer != null) {
+			IrisRenderSystem.memoryBarrier(GL43C.GL_COMMAND_BARRIER_BIT);
+			IrisRenderSystem.bindBuffer(GL43C.GL_DISPATCH_INDIRECT_BUFFER, indirectPointer.buffer());
+			IrisRenderSystem.dispatchComputeIndirect(indirectPointer.offset());
+		} else {
+			IrisRenderSystem.dispatchCompute(getWorkGroups(width, height));
+		}
 	}
 
 	public static void unbind() {

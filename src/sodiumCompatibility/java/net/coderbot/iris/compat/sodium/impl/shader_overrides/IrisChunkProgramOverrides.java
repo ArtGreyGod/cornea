@@ -8,6 +8,7 @@ import dev.cornea.pupil.client.gl.shader.ShaderType;
 import dev.cornea.pupil.client.render.chunk.passes.BlockRenderPass;
 import dev.cornea.pupil.client.render.chunk.shader.ChunkProgram;
 import dev.cornea.pupil.client.render.chunk.shader.ChunkShaderBindingPoints;
+import dev.cornea.glcore.gl.GlCoreContext;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.compat.sodium.impl.IrisChunkShaderBindingPoints;
 import net.coderbot.iris.gl.program.ProgramImages;
@@ -80,6 +81,56 @@ public class IrisChunkProgramOverrides {
 			"sodium-terrain-" + pass.toString().toLowerCase(Locale.ROOT) + ".gsh"), source, EMPTY_CONSTANTS);
 	}
 
+	private GlShader createTessControlShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
+		Optional<String> irisTessControlShader;
+
+		if (pass == IrisTerrainPass.SHADOW) {
+			irisTessControlShader = pipeline.getShadowTessControlShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
+			irisTessControlShader = pipeline.getTerrainSolidTessControlShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_CUTOUT) {
+			irisTessControlShader = pipeline.getTerrainCutoutTessControlShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_TRANSLUCENT) {
+			irisTessControlShader = pipeline.getTranslucentTessControlShaderSource();
+		} else {
+			throw new IllegalArgumentException("Unknown pass type " + pass);
+		}
+
+		String source = irisTessControlShader.orElse(null);
+
+		if (source == null) {
+			return null;
+		}
+
+		return new GlShader(device, IrisShaderTypes.TESS_CONTROL, new ResourceLocation("cornea",
+			"sodium-terrain-" + pass.toString().toLowerCase(Locale.ROOT) + ".tcs"), source, EMPTY_CONSTANTS);
+	}
+
+	private GlShader createTessEvalShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
+		Optional<String> irisTessEvalShader;
+
+		if (pass == IrisTerrainPass.SHADOW) {
+			irisTessEvalShader = pipeline.getShadowTessEvalShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
+			irisTessEvalShader = pipeline.getTerrainSolidTessEvalShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_CUTOUT) {
+			irisTessEvalShader = pipeline.getTerrainCutoutTessEvalShaderSource();
+		} else if (pass == IrisTerrainPass.GBUFFER_TRANSLUCENT) {
+			irisTessEvalShader = pipeline.getTranslucentTessEvalShaderSource();
+		} else {
+			throw new IllegalArgumentException("Unknown pass type " + pass);
+		}
+
+		String source = irisTessEvalShader.orElse(null);
+
+		if (source == null) {
+			return null;
+		}
+
+		return new GlShader(device, IrisShaderTypes.TESS_EVAL, new ResourceLocation("cornea",
+			"sodium-terrain-" + pass.toString().toLowerCase(Locale.ROOT) + ".tes"), source, EMPTY_CONSTANTS);
+	}
+
 	private GlShader createFragmentShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
 		Optional<String> irisFragmentShader;
 
@@ -109,6 +160,8 @@ public class IrisChunkProgramOverrides {
 	private ChunkProgram createShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
 		GlShader vertShader = createVertexShader(device, pass, pipeline);
 		GlShader geomShader = createGeometryShader(device, pass, pipeline);
+		GlShader tessControlShader = createTessControlShader(device, pass, pipeline);
+		GlShader tessEvalShader = createTessEvalShader(device, pass, pipeline);
 		GlShader fragShader = createFragmentShader(device, pass, pipeline);
 
 		if (vertShader == null || fragShader == null) {
@@ -118,6 +171,14 @@ public class IrisChunkProgramOverrides {
 
 			if (geomShader != null) {
 				geomShader.delete();
+			}
+
+			if (tessControlShader != null) {
+				tessControlShader.delete();
+			}
+
+			if (tessEvalShader != null) {
+				tessEvalShader.delete();
 			}
 
 			if (fragShader != null) {
@@ -134,6 +195,14 @@ public class IrisChunkProgramOverrides {
 
 			if (geomShader != null) {
 				builder.attachShader(geomShader);
+			}
+
+			if (tessControlShader != null) {
+				builder.attachShader(tessControlShader);
+			}
+
+			if (tessEvalShader != null) {
+				builder.attachShader(tessEvalShader);
 			}
 
 			return builder.attachShader(vertShader)
@@ -161,12 +230,22 @@ public class IrisChunkProgramOverrides {
 							images = pipeline.initTerrainImages(name);
 						}
 
-						return new IrisChunkProgram(device, program, name, uniforms, pipeline.getCustomUniforms(), samplers, images);
+						ChunkProgram chunkProgram = new IrisChunkProgram(device, program, name, uniforms, pipeline.getCustomUniforms(), samplers, images);
+						// After the constructor, which forgets everything that was known about this OpenGL name.
+						GlCoreContext.get().setUsesTessellation(name, tessEvalShader != null);
+
+						return chunkProgram;
 					});
 		} finally {
 			vertShader.delete();
 			if (geomShader != null) {
 				geomShader.delete();
+			}
+			if (tessControlShader != null) {
+				tessControlShader.delete();
+			}
+			if (tessEvalShader != null) {
+				tessEvalShader.delete();
 			}
 			fragShader.delete();
 		}

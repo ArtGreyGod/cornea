@@ -2,6 +2,7 @@ package net.coderbot.iris.shaderpack;
 
 import com.google.common.collect.ImmutableList;
 import net.coderbot.iris.Iris;
+import net.coderbot.iris.features.FeatureFlags;
 import net.coderbot.iris.gl.shader.StandardMacros;
 import net.coderbot.iris.uniforms.BiomeParameters;
 import net.minecraft.world.level.biome.Biome;
@@ -20,6 +21,25 @@ public class IrisDefines {
 
 	private static void define(List<StringPair> defines, String key, String value) {
 		defines.add(new StringPair(key, value));
+	}
+
+	/**
+	 * Creates a define for every feature flag that can be used on this system.
+	 */
+	public static List<StringPair> createFeatureDefines() {
+		List<StringPair> defines = new ArrayList<>();
+
+		for (FeatureFlags flag : FeatureFlags.values()) {
+			if (flag.isUsable()) {
+				define(defines, "IRIS_FEATURE_" + flag.name());
+
+				if (flag == FeatureFlags.TESSELLATION_SHADERS) {
+					define(defines, "IRIS_FEATURE_TESSELATION_SHADERS");
+				}
+			}
+		}
+
+		return defines;
 	}
 
 	public static ImmutableList<StringPair> createIrisReplacements() {

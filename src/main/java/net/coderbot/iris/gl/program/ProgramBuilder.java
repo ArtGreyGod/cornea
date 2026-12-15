@@ -2,6 +2,7 @@ package net.coderbot.iris.gl.program;
 
 import com.google.common.collect.ImmutableSet;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.cornea.glcore.gl.GlCoreContext;
 import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.image.ImageHolder;
 import net.coderbot.iris.gl.sampler.GlSampler;
@@ -14,6 +15,8 @@ import net.coderbot.iris.gl.state.ValueUpdateNotifier;
 import net.coderbot.iris.gl.texture.TextureType;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.IntSupplier;
 
 public class ProgramBuilder extends ProgramUniforms.Builder implements SamplerHolder, ImageHolder {
@@ -35,37 +38,38 @@ public class ProgramBuilder extends ProgramUniforms.Builder implements SamplerHo
 
 	public static ProgramBuilder begin(String name, @Nullable String vertexSource, @Nullable String geometrySource,
 									   @Nullable String fragmentSource, ImmutableSet<Integer> reservedTextureUnits) {
+		return begin(name, vertexSource, geometrySource, null, null, fragmentSource, reservedTextureUnits);
+	}
+
+	public static ProgramBuilder begin(String name, @Nullable String vertexSource, @Nullable String geometrySource,
+									   @Nullable String tessControlSource, @Nullable String tessEvalSource,
+									   @Nullable String fragmentSource, ImmutableSet<Integer> reservedTextureUnits) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThread);
 
-		GlShader vertex;
-		GlShader geometry;
-		GlShader fragment;
+		List<GlShader> shaders = new ArrayList<>();
 
-		vertex = buildShader(ShaderType.VERTEX, name + ".vsh", vertexSource);
+		shaders.add(buildShader(ShaderType.VERTEX, name + ".vsh", vertexSource));
+
+		if (tessControlSource != null) {
+			shaders.add(buildShader(ShaderType.TESSELATION_CONTROL, name + ".tcs", tessControlSource));
+		}
+
+		if (tessEvalSource != null) {
+			shaders.add(buildShader(ShaderType.TESSELATION_EVAL, name + ".tes", tessEvalSource));
+		}
 
 		if (geometrySource != null) {
-			geometry = buildShader(ShaderType.GEOMETRY, name + ".gsh", geometrySource);
-		} else {
-			geometry = null;
+			shaders.add(buildShader(ShaderType.GEOMETRY, name + ".gsh", geometrySource));
 		}
 
-		fragment = buildShader(ShaderType.FRAGMENT, name + ".fsh", fragmentSource);
+		shaders.add(buildShader(ShaderType.FRAGMENT, name + ".fsh", fragmentSource));
 
-		int programId;
+		int programId = ProgramCreator.create(name, shaders.toArray(new GlShader[0]));
+		GlCoreContext.get().setUsesTessellation(programId, tessEvalSource != null);
 
-		if (geometry != null) {
-			programId = ProgramCreator.create(name, vertex, geometry, fragment);
-		} else {
-			programId = ProgramCreator.create(name, vertex, fragment);
+		for (GlShader shader : shaders) {
+			shader.destroy();
 		}
-
-		vertex.destroy();
-
-		if (geometry != null) {
-			geometry.destroy();
-		}
-
-		fragment.destroy();
 
 		return new ProgramBuilder(name, programId, reservedTextureUnits);
 	}

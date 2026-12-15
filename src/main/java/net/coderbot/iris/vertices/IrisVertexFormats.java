@@ -24,7 +24,7 @@ public class IrisVertexFormats {
 		ENTITY_ID_ELEMENT = new VertexFormatElement(ENTITY_ID_LOCATION, VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.GENERIC, 3);
 		MID_TEXTURE_ELEMENT = new VertexFormatElement(12, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, 2);
 		TANGENT_ELEMENT = new VertexFormatElement(13, VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.GENERIC, 4);
-		MID_BLOCK_ELEMENT = new VertexFormatElement(14, VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.GENERIC, 3);
+		MID_BLOCK_ELEMENT = new VertexFormatElement(14, VertexFormatElement.Type.BYTE, VertexFormatElement.Usage.GENERIC, 4);
 		PADDING_SHORT = new VertexFormatElement(0, VertexFormatElement.Type.SHORT, VertexFormatElement.Usage.PADDING, 1);
 
 		ImmutableList.Builder<VertexFormatElement> terrainElements = ImmutableList.builder();
@@ -39,8 +39,7 @@ public class IrisVertexFormats {
 		terrainElements.add(ENTITY_ELEMENT); // 36
 		terrainElements.add(MID_TEXTURE_ELEMENT); // 44
 		terrainElements.add(TANGENT_ELEMENT); // 48
-		terrainElements.add(MID_BLOCK_ELEMENT); // 51
-		terrainElements.add(DefaultVertexFormat.ELEMENT_PADDING); // 52
+		terrainElements.add(MID_BLOCK_ELEMENT); // 52
 
 		entityElements.add(DefaultVertexFormat.ELEMENT_POSITION); // 12
 		entityElements.add(DefaultVertexFormat.ELEMENT_COLOR); // 16

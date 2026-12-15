@@ -13,6 +13,7 @@ public class BlockContextHolder {
 
 	public short blockId;
 	public short renderType;
+	public byte lightEmission;
 
 	public BlockContextHolder() {
 		this.blockStateIds = Object2IntMaps.emptyMap();
@@ -32,12 +33,14 @@ public class BlockContextHolder {
 		this.localPosZ = localPosZ;
 	}
 
-	public void set(BlockState state, short renderType) {
+	public void set(BlockState state, short renderType, byte lightEmission) {
+		this.lightEmission = lightEmission;
 		this.blockId = (short) this.blockStateIds.getOrDefault(state, -1);
 		this.renderType = renderType;
 	}
 
 	public void reset() {
+		this.lightEmission = 0;
 		this.blockId = -1;
 		this.renderType = -1;
 		this.localPosX = 0;

@@ -1,5 +1,6 @@
 package net.coderbot.iris.shaderpack;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -10,6 +11,8 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.shaderpack.materialmap.BlockEntry;
+import net.coderbot.iris.shaderpack.materialmap.Entry;
+import net.coderbot.iris.shaderpack.materialmap.TagEntry;
 import net.coderbot.iris.shaderpack.materialmap.BlockRenderType;
 import net.coderbot.iris.shaderpack.materialmap.NamespacedId;
 import net.coderbot.iris.shaderpack.option.ShaderPackOptions;
@@ -50,6 +53,11 @@ public class IdMap {
 	private Int2ObjectMap<List<BlockEntry>> blockPropertiesMap;
 
 	/**
+	 * Same as {@link #blockPropertiesMap}, but for block tags.
+	 */
+	private final Int2ObjectMap<List<TagEntry>> blockTagMap = new Int2ObjectLinkedOpenHashMap<>();
+
+	/**
 	 * A set of render type overrides for specific blocks. Allows shader packs to move blocks to different render types.
 	 */
 	private Map<NamespacedId, BlockRenderType> blockRenderTypeMap;
@@ -62,7 +70,7 @@ public class IdMap {
 			.map(IdMap::parseEntityIdMap).orElse(Object2IntMaps.emptyMap());
 
 		loadProperties(shaderPath, "block.properties", shaderPackOptions, environmentDefines).ifPresent(blockProperties -> {
-			blockPropertiesMap = parseBlockMap(blockProperties, "block.", "block.properties");
+			blockPropertiesMap = parseBlockMap(blockProperties, "block.", "block.properties", blockTagMap);
 			blockRenderTypeMap = parseRenderTypeMap(blockProperties, "layer.", "block.properties");
 		});
 
@@ -174,8 +182,10 @@ public class IdMap {
 		return Object2IntMaps.unmodifiable(idMap);
 	}
 
-	private static Int2ObjectMap<List<BlockEntry>> parseBlockMap(Properties properties, String keyPrefix, String fileName) {
-		Int2ObjectMap<List<BlockEntry>> entriesById = new Int2ObjectOpenHashMap<>();
+	private static Int2ObjectMap<List<BlockEntry>> parseBlockMap(Properties properties, String keyPrefix, String fileName,
+																 Int2ObjectMap<List<TagEntry>> blockTagMap) {
+		// Linked, because the first ID that is assigned to a block wins.
+		Int2ObjectMap<List<BlockEntry>> entriesById = new Int2ObjectLinkedOpenHashMap<>();
 
 		properties.forEach((keyObject, valueObject) -> {
 			String key = (String) keyObject;
@@ -197,6 +207,7 @@ public class IdMap {
 			}
 
 			List<BlockEntry> entries = new ArrayList<>();
+			List<TagEntry> tagEntries = new ArrayList<>();
 
 			// Split on whitespace groups, not just single spaces
 			for (String part : value.split("\\s+")) {
@@ -205,13 +216,20 @@ public class IdMap {
 				}
 
 				try {
-					entries.add(BlockEntry.parse(part));
+					Entry entry = BlockEntry.parse(part);
+
+					if (entry instanceof TagEntry) {
+						tagEntries.add((TagEntry) entry);
+					} else {
+						entries.add((BlockEntry) entry);
+					}
 				} catch (Exception e) {
 					Iris.logger.warn("Unexpected error while parsing an entry from " + fileName + " for the key " + key + ":", e);
 				}
 			}
 
 			entriesById.put(intId, Collections.unmodifiableList(entries));
+			blockTagMap.put(intId, Collections.unmodifiableList(tagEntries));
 		});
 
 		return Int2ObjectMaps.unmodifiable(entriesById);
@@ -275,6 +293,10 @@ public class IdMap {
 		});
 
 		return overrides;
+	}
+
+	public Int2ObjectMap<List<TagEntry>> getTagEntries() {
+		return blockTagMap;
 	}
 
 	public Int2ObjectMap<List<BlockEntry>> getBlockProperties() {

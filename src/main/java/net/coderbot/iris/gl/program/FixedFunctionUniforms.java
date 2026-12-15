@@ -91,6 +91,8 @@ public final class FixedFunctionUniforms {
 	 */
 	public static void invalidate(int program) {
 		BY_PROGRAM.remove(program);
+		// OpenGL reuses names, so this might be a different program from now on.
+		GlCoreContext.get().setUsesTessellation(program, false);
 	}
 
 	private void upload(GlCoreState state) {

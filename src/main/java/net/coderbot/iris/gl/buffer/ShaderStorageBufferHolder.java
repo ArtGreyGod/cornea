@@ -48,7 +48,9 @@ public class ShaderStorageBufferHolder {
 			cachedWidth = width;
 			cachedHeight = height;
 			for (ShaderStorageBuffer buffer : buffers) {
-				buffer.resizeIfRelative(width, height);
+				if (buffer != null) {
+					buffer.resizeIfRelative(width, height);
+				}
 			}
 		}
 	}
@@ -63,13 +65,17 @@ public class ShaderStorageBufferHolder {
 		}
 
 		for (ShaderStorageBuffer buffer : buffers) {
-			buffer.bind();
+			if (buffer != null) {
+				buffer.bind();
+			}
 		}
 	}
 
 	public void destroyBuffers() {
 		for (ShaderStorageBuffer buffer : buffers) {
-			buffer.destroy();
+			if (buffer != null) {
+				buffer.destroy();
+			}
 		}
 		buffers = null;
 		destroyed = true;
@@ -79,5 +85,13 @@ public class ShaderStorageBufferHolder {
 		public OutOfVideoMemoryError(String s) {
 			super(s);
 		}
+	}
+
+	public int getBufferIndex(int index) {
+		if (index >= buffers.length || buffers[index] == null) {
+			throw new RuntimeException("Tried to query a buffer for indirect dispatch that doesn't exist!");
+		}
+
+		return buffers[index].getId();
 	}
 }

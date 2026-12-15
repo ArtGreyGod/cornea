@@ -46,6 +46,7 @@ public class ProgramSet implements ProgramSetInterface {
 	private final ProgramSource gbuffersEntitiesTrans;
 	private final ProgramSource gbuffersParticles;
 	private final ProgramSource gbuffersParticlesTrans;
+	private final ProgramSource gbuffersLightning;
 	private final ProgramSource gbuffersEntitiesGlowing;
 	private final ProgramSource gbuffersGlint;
 	private final ProgramSource gbuffersEntityEyes;
@@ -84,27 +85,27 @@ public class ProgramSet implements ProgramSetInterface {
 		// - https://github.com/IrisShaders/Iris/issues/987
 		this.shadow = readProgramSource(directory, sourceProvider, "shadow", this, shaderProperties,
 				BlendModeOverride.OFF);
-		this.shadowCompute = readComputeArray(directory, sourceProvider, "shadow");
+		this.shadowCompute = readComputeArray(directory, sourceProvider, "shadow", shaderProperties);
 
 		this.shadowcomp = readProgramArray(directory, sourceProvider, "shadowcomp", shaderProperties);
 
 		this.shadowCompCompute = new ComputeSource[shadowcomp.length][];
 		for (int i = 0; i < shadowcomp.length; i++) {
-			this.shadowCompCompute[i] = readComputeArray(directory, sourceProvider, "shadowcomp" + ((i == 0) ? "" : i));
+			this.shadowCompCompute[i] = readComputeArray(directory, sourceProvider, "shadowcomp" + ((i == 0) ? "" : i), shaderProperties);
 		}
 
-		this.setup = readProgramArray(directory, sourceProvider, "setup");
+		this.setup = readComputeProgramArray(directory, sourceProvider, "setup", shaderProperties);
 
 		this.begin = readProgramArray(directory, sourceProvider, "begin", shaderProperties);
 		this.beginCompute = new ComputeSource[begin.length][];
 		for (int i = 0; i < begin.length; i++) {
-			this.beginCompute[i] = readComputeArray(directory, sourceProvider, "begin" + ((i == 0) ? "" : i));
+			this.beginCompute[i] = readComputeArray(directory, sourceProvider, "begin" + ((i == 0) ? "" : i), shaderProperties);
 		}
 
 		this.prepare = readProgramArray(directory, sourceProvider, "prepare", shaderProperties);
 		this.prepareCompute = new ComputeSource[prepare.length][];
 		for (int i = 0; i < prepare.length; i++) {
-			this.prepareCompute[i] = readComputeArray(directory, sourceProvider, "prepare" + ((i == 0) ? "" : i));
+			this.prepareCompute[i] = readComputeArray(directory, sourceProvider, "prepare" + ((i == 0) ? "" : i), shaderProperties);
 		}
 
 		this.gbuffersBasic = readProgramSource(directory, sourceProvider, "gbuffers_basic", this, shaderProperties);
@@ -123,6 +124,7 @@ public class ProgramSet implements ProgramSetInterface {
 		this.gbuffersEntities = readProgramSource(directory, sourceProvider, "gbuffers_entities", this, shaderProperties);
 		this.gbuffersEntitiesTrans = readProgramSource(directory, sourceProvider, "gbuffers_entities_translucent", this, shaderProperties);
 		this.gbuffersParticles = readProgramSource(directory, sourceProvider, "gbuffers_particles", this, shaderProperties);
+		this.gbuffersLightning = readProgramSource(directory, sourceProvider, "gbuffers_lightning", this, shaderProperties);
 		this.gbuffersParticlesTrans = readProgramSource(directory, sourceProvider, "gbuffers_particles_translucent", this, shaderProperties);
 		this.gbuffersEntitiesGlowing = readProgramSource(directory, sourceProvider, "gbuffers_entities_glowing", this, shaderProperties);
 		this.gbuffersGlint = readProgramSource(directory, sourceProvider, "gbuffers_armor_glint", this, shaderProperties);
@@ -134,7 +136,7 @@ public class ProgramSet implements ProgramSetInterface {
 		this.deferred = readProgramArray(directory, sourceProvider, "deferred", shaderProperties);
 		this.deferredCompute = new ComputeSource[deferred.length][];
 		for (int i = 0; i < deferred.length; i++) {
-			this.deferredCompute[i] = readComputeArray(directory, sourceProvider, "deferred" + ((i == 0) ? "" : i));
+			this.deferredCompute[i] = readComputeArray(directory, sourceProvider, "deferred" + ((i == 0) ? "" : i), shaderProperties);
 		}
 
 		this.gbuffersWater = readProgramSource(directory, sourceProvider, "gbuffers_water", this, shaderProperties);
@@ -143,10 +145,10 @@ public class ProgramSet implements ProgramSetInterface {
 		this.composite = readProgramArray(directory, sourceProvider, "composite", shaderProperties);
 		this.compositeCompute = new ComputeSource[composite.length][];
 		for (int i = 0; i < deferred.length; i++) {
-			this.compositeCompute[i] = readComputeArray(directory, sourceProvider, "composite" + ((i == 0) ? "" : i));
+			this.compositeCompute[i] = readComputeArray(directory, sourceProvider, "composite" + ((i == 0) ? "" : i), shaderProperties);
 		}
 		this.compositeFinal = readProgramSource(directory, sourceProvider, "final", this, shaderProperties);
-		this.finalCompute = readComputeArray(directory, sourceProvider, "final");
+		this.finalCompute = readComputeArray(directory, sourceProvider, "final", shaderProperties);
 
 		locateDirectives();
 
@@ -186,29 +188,29 @@ public class ProgramSet implements ProgramSetInterface {
 		return programs;
 	}
 
-	private ComputeSource[] readProgramArray(AbsolutePackPath directory,
-											 Function<AbsolutePackPath, String> sourceProvider, String name) {
+	private ComputeSource[] readComputeProgramArray(AbsolutePackPath directory,
+											 Function<AbsolutePackPath, String> sourceProvider, String name, ShaderProperties properties) {
 		ComputeSource[] programs = new ComputeSource[100];
 
 		for (int i = 0; i < programs.length; i++) {
 			String suffix = i == 0 ? "" : Integer.toString(i);
 
-			programs[i] = readComputeSource(directory, sourceProvider, name + suffix, this);
+			programs[i] = readComputeSource(directory, sourceProvider, name + suffix, this, properties);
 		}
 
 		return programs;
 	}
 
 	private ComputeSource[] readComputeArray(AbsolutePackPath directory,
-											 Function<AbsolutePackPath, String> sourceProvider, String name) {
+											 Function<AbsolutePackPath, String> sourceProvider, String name, ShaderProperties properties) {
 		ComputeSource[] programs = new ComputeSource[27];
 
-		programs[0] = readComputeSource(directory, sourceProvider, name, this);
+		programs[0] = readComputeSource(directory, sourceProvider, name, this, properties);
 
 		for (char c = 'a'; c <= 'z'; ++c) {
 			String suffix = "_" + c;
 
-			programs[c - 96] = readComputeSource(directory, sourceProvider, name + suffix, this);
+			programs[c - 96] = readComputeSource(directory, sourceProvider, name + suffix, this, properties);
 
 			if (programs[c - 96] == null) {
 				break;
@@ -230,7 +232,7 @@ public class ProgramSet implements ProgramSetInterface {
 		programs.addAll (Arrays.asList(
 				gbuffersBasic, gbuffersBeaconBeam, gbuffersTextured, gbuffersTexturedLit, gbuffersTerrain, gbuffersTerrainSolid, gbuffersTerrainCutout,
 				gbuffersDamagedBlock, gbuffersSkyBasic, gbuffersSkyTextured, gbuffersClouds, gbuffersWeather,
-				gbuffersEntities, gbuffersEntitiesTrans, gbuffersEntitiesGlowing, gbuffersGlint, gbuffersEntityEyes, gbuffersBlock, gbuffersBlockTrans,
+				gbuffersEntities, gbuffersEntitiesTrans, gbuffersLightning, gbuffersEntitiesGlowing, gbuffersGlint, gbuffersEntityEyes, gbuffersBlock, gbuffersBlockTrans,
 				gbuffersHand
 		));
 
@@ -432,6 +434,7 @@ public class ProgramSet implements ProgramSetInterface {
 			case EntitiesTrans: return getGbuffersEntitiesTrans();
 			case Particles: return getGbuffersParticles();
 			case ParticlesTrans: return getGbuffersParticlesTrans();
+			case Lightning: return gbuffersLightning.requireValid();
 			case EntitiesGlowing: return getGbuffersEntitiesGlowing();
 			case ArmorGlint: return getGbuffersGlint();
 			case SpiderEyes: return getGbuffersEntityEyes();
@@ -516,6 +519,9 @@ public class ProgramSet implements ProgramSetInterface {
 		AbsolutePackPath geometryPath = directory.resolve(program + ".gsh");
 		String geometrySource = sourceProvider.apply(geometryPath);
 
+		String tessControlSource = sourceProvider.apply(directory.resolve(program + ".tcs"));
+		String tessEvalSource = sourceProvider.apply(directory.resolve(program + ".tes"));
+
 		AbsolutePackPath fragmentPath = directory.resolve(program + ".fsh");
 		String fragmentSource = sourceProvider.apply(fragmentPath);
 
@@ -532,13 +538,13 @@ public class ProgramSet implements ProgramSetInterface {
 					+ "}\n";
 		}
 
-		return new ProgramSource(program, vertexSource, geometrySource, fragmentSource, programSet, properties,
+		return new ProgramSource(program, vertexSource, geometrySource, tessControlSource, tessEvalSource, fragmentSource, programSet, properties,
 				defaultBlendModeOverride);
 	}
 
 	private static ComputeSource readComputeSource(AbsolutePackPath directory,
 												   Function<AbsolutePackPath, String> sourceProvider, String program,
-												   ProgramSet programSet) {
+												   ProgramSet programSet, ShaderProperties properties) {
 		AbsolutePackPath computePath = directory.resolve(program + ".csh");
 		String computeSource = sourceProvider.apply(computePath);
 
@@ -546,6 +552,6 @@ public class ProgramSet implements ProgramSetInterface {
 			return null;
 		}
 
-		return new ComputeSource(program, computeSource, programSet);
+		return new ComputeSource(program, computeSource, programSet, properties);
 	}
 }

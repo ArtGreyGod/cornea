@@ -9,7 +9,7 @@ shadow_color_flip
 is_iris_define
 begin_pass
 core_profile_composite
-terrain_solid_program
+tessellated_terrain
 terrain_cutout_core_profile
 particles_program
 entity_id
@@ -23,3 +23,10 @@ dimension_properties
 date_uniforms
 on_ground_uniform
 newer_biome_names
+tessellated_block_entity
+block_light_emission
+block_tags
+camera_position_int
+program_conditions
+iris_version_define
+right_handed_uniform

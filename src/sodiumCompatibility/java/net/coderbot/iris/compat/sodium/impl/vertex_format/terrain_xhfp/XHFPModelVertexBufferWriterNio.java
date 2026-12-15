@@ -45,7 +45,8 @@ public class XHFPModelVertexBufferWriterNio extends VertexBufferWriterNio implem
 				light,
 				contextHolder.blockId,
 				contextHolder.renderType,
-				ExtendedDataHelper.computeMidBlock(x, y, z, contextHolder.localPosX, contextHolder.localPosY, contextHolder.localPosZ)
+				ExtendedDataHelper.computeMidBlock(x, y, z, contextHolder.localPosX, contextHolder.localPosY, contextHolder.localPosZ,
+						contextHolder.lightEmission)
 		);
 	}
 

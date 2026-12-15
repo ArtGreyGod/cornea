@@ -1,6 +1,7 @@
 package net.coderbot.iris.layer;
 
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
+import net.coderbot.iris.gbuffer_overrides.matching.SpecialCondition;
 import net.coderbot.iris.shaderpack.materialmap.NamespacedId;
 import net.coderbot.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.renderer.RenderStateShard;
@@ -13,12 +14,14 @@ public class LightningRenderStateShard extends RenderStateShard {
 
 	public LightningRenderStateShard() {
 		super("iris:lightning", () -> {
+			GbufferPrograms.setupSpecialRenderCondition(SpecialCondition.LIGHTNING);
 			if (BlockRenderingSettings.INSTANCE.getEntityIds() != null) {
 				backupValue = CapturedRenderingState.INSTANCE.getCurrentRenderedEntity();
 				CapturedRenderingState.INSTANCE.setCurrentEntity(BlockRenderingSettings.INSTANCE.getEntityIds().applyAsInt(LIGHT));
 				GbufferPrograms.setFallbackEntityId(CapturedRenderingState.INSTANCE.getCurrentRenderedEntity());
 			}
 		}, () -> {
+			GbufferPrograms.teardownSpecialRenderCondition(SpecialCondition.LIGHTNING);
 			if (BlockRenderingSettings.INSTANCE.getEntityIds() != null) {
 				CapturedRenderingState.INSTANCE.setCurrentEntity(backupValue);
 				backupValue = 0;

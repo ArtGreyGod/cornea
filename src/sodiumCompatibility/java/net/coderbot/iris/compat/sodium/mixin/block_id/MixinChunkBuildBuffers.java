@@ -60,8 +60,8 @@ public class MixinChunkBuildBuffers implements ChunkBuildBuffersExt {
 	}
 
 	@Override
-	public void iris$setMaterialId(BlockState state, short renderType) {
-		this.contextHolder.set(state, renderType);
+	public void iris$setMaterialId(BlockState state, short renderType, byte lightEmission) {
+		this.contextHolder.set(state, renderType, lightEmission);
 	}
 
 	@Override

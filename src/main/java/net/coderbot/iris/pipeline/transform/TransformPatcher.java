@@ -2,6 +2,7 @@ package net.coderbot.iris.pipeline.transform;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -55,12 +56,16 @@ public class TransformPatcher {
 		final Parameters parameters;
 		final String vertex;
 		final String geometry;
+		final String tessControl;
+		final String tessEval;
 		final String fragment;
 
-		public CacheKey(Parameters parameters, String vertex, String geometry, String fragment) {
+		public CacheKey(Parameters parameters, String vertex, String geometry, String tessControl, String tessEval, String fragment) {
 			this.parameters = parameters;
 			this.vertex = vertex;
 			this.geometry = geometry;
+			this.tessControl = tessControl;
+			this.tessEval = tessEval;
 			this.fragment = fragment;
 		}
 
@@ -70,6 +75,8 @@ public class TransformPatcher {
 			int result = 1;
 			result = prime * result + ((fragment == null) ? 0 : fragment.hashCode());
 			result = prime * result + ((geometry == null) ? 0 : geometry.hashCode());
+			result = prime * result + Objects.hashCode(tessControl);
+			result = prime * result + Objects.hashCode(tessEval);
 			result = prime * result + ((parameters == null) ? 0 : parameters.hashCode());
 			result = prime * result + ((vertex == null) ? 0 : vertex.hashCode());
 			return result;
@@ -93,6 +100,8 @@ public class TransformPatcher {
 				if (other.geometry != null)
 					return false;
 			} else if (!geometry.equals(other.geometry))
+				return false;
+			if (!Objects.equals(tessControl, other.tessControl) || !Objects.equals(tessEval, other.tessEval))
 				return false;
 			if (parameters == null) {
 				if (other.parameters != null)
@@ -194,7 +203,7 @@ public class TransformPatcher {
 
 	private static final Pattern versionPattern = Pattern.compile("^.*#version\\s+(\\d+)", Pattern.DOTALL);
 
-	private static Map<PatchShaderType, String> transform(String vertex, String geometry, String fragment, Parameters parameters) {
+	private static Map<PatchShaderType, String> transform(String vertex, String geometry, String tessControl, String tessEval, String fragment, Parameters parameters) {
 		// stop if all are null
 		if (vertex == null && geometry == null && fragment == null) {
 			return null;
@@ -204,7 +213,7 @@ public class TransformPatcher {
 		CacheKey key;
 		Map<PatchShaderType, String> result = null;
 		if (useCache) {
-			key = new CacheKey(parameters, vertex, geometry, fragment);
+			key = new CacheKey(parameters, vertex, geometry, tessControl, tessEval, fragment);
 			if (cache.containsKey(key)) {
 				result = cache.get(key);
 			}
@@ -216,6 +225,8 @@ public class TransformPatcher {
 			EnumMap<PatchShaderType, String> inputs = new EnumMap<>(PatchShaderType.class);
 			inputs.put(PatchShaderType.VERTEX, vertex);
 			inputs.put(PatchShaderType.GEOMETRY, geometry);
+			inputs.put(PatchShaderType.TESS_CONTROL, tessControl);
+			inputs.put(PatchShaderType.TESS_EVAL, tessEval);
 			inputs.put(PatchShaderType.FRAGMENT, fragment);
 			result = transformer.transform(inputs, parameters);
 			if (useCache) {
@@ -226,16 +237,16 @@ public class TransformPatcher {
 		return result;
 	}
 
-	public static Map<PatchShaderType, String> patchAttributes(String vertex, String geometry, String fragment, InputAvailability inputs, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
-		return transform(vertex, geometry, fragment, new AttributeParameters(Patch.ATTRIBUTES, geometry != null, inputs, textureMap));
+	public static Map<PatchShaderType, String> patchAttributes(String vertex, String geometry, String tessControl, String tessEval, String fragment, InputAvailability inputs, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, tessControl, tessEval, fragment, new AttributeParameters(Patch.ATTRIBUTES, geometry != null, tessEval != null, inputs, textureMap));
 	}
 
-	public static Map<PatchShaderType, String> patchSodiumTerrain(String vertex, String geometry, String fragment, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
-		return transform(vertex, geometry, fragment, new Parameters(Patch.SODIUM_TERRAIN, TextureStage.GBUFFERS_AND_SHADOW, textureMap));
+	public static Map<PatchShaderType, String> patchSodiumTerrain(String vertex, String geometry, String tessControl, String tessEval, String fragment, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
+		return transform(vertex, geometry, tessControl, tessEval, fragment, new Parameters(Patch.SODIUM_TERRAIN, TextureStage.GBUFFERS_AND_SHADOW, textureMap));
 	}
 
 	public static Map<PatchShaderType, String> patchComposite(String vertex, String geometry, String fragment, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
-		return transform(vertex, geometry, fragment, new Parameters(Patch.COMPOSITE, stage, textureMap));
+		return transform(vertex, geometry, null, null, fragment, new Parameters(Patch.COMPOSITE, stage, textureMap));
 	}
 
 	public static String patchCompute(String compute, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
