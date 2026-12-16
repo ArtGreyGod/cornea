@@ -6,8 +6,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.cornea.glcore.gl.GlCoreContext;
 import dev.cornea.pupil.client.gui.options.control.ControlElement;
 import dev.cornea.pupil.client.util.Dim2i;
-import dev.cornea.pupil.client.gui.SodiumGameOptionPages;
 import dev.cornea.pupil.client.gui.SodiumOptionsGUI;
+import dev.cornea.pupil.client.gui.widgets.FlatButtonWidget;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.colorspace.ColorSpace;
 import net.coderbot.iris.gui.FeatureMissingErrorScreen;
@@ -97,6 +97,10 @@ public final class M3CaptureMod implements ClientModInitializer {
     private int sweepIndex;
     private int sweepFailures;
 
+    private final List<NativeImage> animationFrames = new ArrayList<>();
+
+    private boolean titleScreenMenuDone;
+    private float lastFrameTime = -1;
     private File outputDir;
     private Phase phase = Phase.WAIT_TITLE_SCREEN;
     private int waitTicks = 0;
@@ -129,9 +133,11 @@ public final class M3CaptureMod implements ClientModInitializer {
     }
 
     private void onClientTick(Minecraft mc) {
-        if (phase == Phase.DONE) {
+        // After a slow frame (saving a screenshot takes long), the game runs several ticks at once. Each step has to be drawn.
+        if (phase == Phase.DONE || mc.getFrameTime() == lastFrameTime) {
             return;
         }
+        lastFrameTime = mc.getFrameTime();
         if (mc.options != null) {
             if (!initializedOptions) {
                 mc.options.pauseOnLostFocus = false;
@@ -160,6 +166,14 @@ public final class M3CaptureMod implements ClientModInitializer {
                     capture(mc, "startup_message.png");
                     clickButton(mc, "Back");
                     waitTicks = 0;
+                }
+                if (mc.screen instanceof ShaderPackScreen && ++waitTicks >= 10) {
+                    capture(mc, "title_screen_menu.png");
+                    clickButton(mc, "Done");
+                    titleScreenMenuDone = true;
+                    waitTicks = 0;
+                } else if (mc.screen instanceof TitleScreen && mc.getOverlay() == null && !titleScreenMenuDone) {
+                    mc.setScreen(new ShaderPackScreen(mc.screen));
                 }
                 if (mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
                     if (++waitTicks >= 45) {
@@ -354,22 +368,36 @@ public final class M3CaptureMod implements ClientModInitializer {
         switch (++waitTicks) {
             case 60:
                 mc.setScreen(new ShaderPackScreen(null));
-                clickButton(mc, "Shader Pack Settings...");
+                break;
+            case 64:
+                capture(mc, pack + "_apply_0_list.png");
+                ((ShaderPackScreen) mc.screen).openPackSettings();
                 break;
             case 70:
                 for (String option : System.getProperty("cornea.m3ApplyOptions").split(",")) {
                     Iris.getShaderPackOptionQueue().put(option.split("=")[0], option.split("=")[1]);
                 }
+                break;
+            case 72:
                 clickButton(mc, "Apply");
                 break;
             case 90:
-                capture(mc, pack + "_apply_1_screen.png");
+                capture(mc, pack + "_apply_1_message.png");
                 if (mc.screen instanceof FeatureMissingErrorScreen) {
                     clickButton(mc, "Back");
                 }
+                break;
+            case 94:
+                capture(mc, pack + "_apply_1_settings.png");
+                // A page in the settings of the pack. Its options are about the same everywhere.
+                click(mc, 176, 131);
+                GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), 176 * 3, 107 * 3);
+                break;
+            case 124:
+                capture(mc, pack + "_apply_1_subpage.png");
                 clickButton(mc, "Done");
                 break;
-            case 140: {
+            case 170: {
                 capture(mc, pack + "_apply_2_game.png");
                 WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
                 LOGGER.info("APPLY {}: pipeline={} fallback={} options={}", pack, pipeline.getClass().getSimpleName(), Iris.isFallback(),
@@ -439,18 +467,60 @@ public final class M3CaptureMod implements ClientModInitializer {
             case 260:
                 clickApply(mc);
                 break;
-            case 264: {
+            case 262:
+                GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
+                break;
+            case 266: {
                 SodiumOptionsGUI screen = new SodiumOptionsGUI(null);
                 mc.setScreen(screen);
-                screen.setPage(SodiumGameOptionPages.quality());
+                screen.setPage(screen.getPages().get(1));
                 break;
             }
             case 270:
+                moveMouseTo(mc, "Entity Distance");
+                break;
+            case 274:
                 capture(mc, "settings_6_quality.png");
                 break;
+            case 276:
+                clickOption(mc, "Vignette", 0.95);
+                clickOption(mc, "Mipmap Levels", 0.80);
+                break;
+            // The animations take about three ticks
+            case 277:
+            case 278:
+            case 279:
+                animationFrames.add(Screenshot.takeScreenshot(mc.getMainRenderTarget().width, mc.getMainRenderTarget().height, mc.getMainRenderTarget()));
+                break;
             case 280:
+                for (int i = 0; i < animationFrames.size(); i++) {
+                    animationFrames.get(i).writeToFile(new File(outputDir, "settings_animation_" + (i + 1) + ".png"));
+                    animationFrames.get(i).close();
+                }
+                clickButton(mc, "Undo");
+                clickTab(mc, 2);
+                break;
+            case 284:
+                capture(mc, "settings_7_performance.png");
+                break;
+            case 285:
+                // The smallest size that Minecraft's menus are made for
+                GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 640, 480);
+                break;
+            case 287:
+                clickTab(mc, 0);
+                break;
+            case 290:
+                capture(mc, "settings_8_small_general.png");
+                clickTab(mc, 3);
+                break;
+            case 292:
+                capture(mc, "settings_9_small_packs.png");
+                clickTab(mc, 1);
+                break;
+            case 295:
                 logWindow(mc, "final");
-                mc.setScreen(null);
+                clickButton(mc, "Done");
                 GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
                 break;
             case 300:
@@ -482,6 +552,12 @@ public final class M3CaptureMod implements ClientModInitializer {
         }
     }
 
+    private static void moveMouseTo(Minecraft mc, String option) {
+        Dim2i dim = findOption(mc, option).getDimensions();
+        double scale = (double) mc.getWindow().getScreenWidth() / mc.getWindow().getGuiScaledWidth();
+        GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), (dim.getOriginX() + 40) * scale, dim.getCenterY() * scale);
+    }
+
     private void logWindow(Minecraft mc, String step) {
         LOGGER.info("SETTINGS {}: window={}x{} framebuffer={}x{} fullscreen={} override={}x{} mode={}", step,
                 mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight(), mc.getWindow().getWidth(), mc.getWindow().getHeight(),
@@ -496,24 +572,40 @@ public final class M3CaptureMod implements ClientModInitializer {
                 click(mc, widget.x + widget.getWidth() / 2, widget.y + widget.getHeight() / 2);
                 return;
             }
+            if (child instanceof FlatButtonWidget && ((FlatButtonWidget) child).getLabel().equals(label)) {
+                Dim2i dim = ((FlatButtonWidget) child).getDimensions();
+                click(mc, dim.getCenterX(), dim.getCenterY());
+                return;
+            }
         }
         throw new IllegalStateException("No button called " + label + " on " + mc.screen);
     }
 
+    /** Tabs are on the left side, 22 pixels apart. */
+    private static void clickTab(Minecraft mc, int index) {
+        click(mc, 40, 44 + 22 * index);
+    }
+
+    private static ControlElement<?> findOption(Minecraft mc, String name) {
+        return ((SodiumOptionsGUI) mc.screen).getControls().stream().filter(control -> control.getOption().getName().equals(name))
+                .findFirst().orElseThrow(() -> new IllegalStateException("No option called " + name));
+    }
+
+    /** @param position 0 is the left end of the option, 1 the right end */
+    private static void clickOption(Minecraft mc, String name, double position) {
+        Dim2i dim = findOption(mc, name).getDimensions();
+        click(mc, (int) (dim.getOriginX() + (dim.getWidth() - 1) * position), dim.getCenterY());
+        mc.screen.mouseReleased(0, 0, 0);
+    }
+
     private static void clickApply(Minecraft mc) {
         // Only clickable from the frame after a change
-        click(mc, mc.screen.width - 142 + 30, mc.screen.height - 16);
+        clickButton(mc, "Apply");
     }
 
     private static void clickResolution(Minecraft mc, double position) {
-        for (GuiEventListener child : mc.screen.children()) {
-            if (child instanceof ControlElement && ((ControlElement<?>) child).getOption().getName().equals("Resolution")) {
-                Dim2i dim = ((ControlElement<?>) child).getDimensions();
-                click(mc, (int) (dim.getLimitX() - 96 + 90 * position), dim.getCenterY());
-                return;
-            }
-        }
-        throw new IllegalStateException("No resolution option on " + mc.screen);
+        Dim2i dim = findOption(mc, "Resolution").getDimensions();
+        click(mc, (int) (dim.getLimitX() - 90 + 84 * position), dim.getCenterY());
     }
 
     private static void click(Minecraft mc, int x, int y) {

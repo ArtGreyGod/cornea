@@ -60,11 +60,6 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 		this.elementWidgets.forEach(widget -> widget.init(this.screen, this.navigation));
 	}
 
-	@Override
-	public int getRowWidth() {
-		return Math.min(400, width - 12);
-	}
-
 	public void addHeader(Component text, boolean backButton) {
 		this.addEntry(new HeaderEntry(this.screen, this.navigation, text, backButton));
 	}
@@ -156,15 +151,11 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 
 		@Override
 		public void render(PoseStack poseStack, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
-			// Draw dividing line
-			fill(poseStack, x - 3, (y + entryHeight) - 2, x + entryWidth, (y + entryHeight) - 1, 0x66BEBEBE);
-
 			Font font = Minecraft.getInstance().font;
 
 			// Draw header text
-			font.drawShadow(poseStack, text, x + (int) (entryWidth * 0.5) - font.width(text) / 2, y + 5, 0xFFFFFF);
-
-			GuiUtil.bindIrisWidgetsTexture();
+			int textX = this.backButton == null ? x : x + Math.max(MIN_SIDE_BUTTON_WIDTH, font.width(BACK_BUTTON_TEXT) + 8) + 8;
+			font.drawShadow(poseStack, GuiUtil.shortenText(font, text.copy(), x + entryWidth - 90 - textX), textX, y + 4, 0xFFFFFF);
 
 			// Draw back button if present
 			if (this.backButton != null) {

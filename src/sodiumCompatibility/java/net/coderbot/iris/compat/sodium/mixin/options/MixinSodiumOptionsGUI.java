@@ -3,7 +3,10 @@ package net.coderbot.iris.compat.sodium.mixin.options;
 import com.google.common.collect.ImmutableList;
 import dev.cornea.pupil.client.gui.SodiumOptionsGUI;
 import dev.cornea.pupil.client.gui.options.OptionPage;
+import dev.cornea.pupil.client.gui.theme.Theme;
+import net.coderbot.iris.gui.screen.HudHideable;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TranslatableComponent;
@@ -18,10 +21,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
 /**
- * Adds our Shader Packs button to the Sodium options GUI.
+ * Adds our Shader Packs tab to Pupil's settings.
  */
 @Mixin(SodiumOptionsGUI.class)
-public class MixinSodiumOptionsGUI extends Screen {
+public class MixinSodiumOptionsGUI extends Screen implements HudHideable {
 	@Shadow(remap = false)
 	@Final
 	private List<OptionPage> pages;
@@ -36,15 +39,15 @@ public class MixinSodiumOptionsGUI extends Screen {
 
 	@Inject(method = "<init>", at = @At("RETURN"))
 	private void iris$onInit(Screen prevScreen, CallbackInfo ci) {
-		String shaderPacksTranslated = new TranslatableComponent("options.iris.shaderPackSelection").getString();
-		shaderPacks = new OptionPage(shaderPacksTranslated, ImmutableList.of());
+		String shaderPacksTranslated = new TranslatableComponent("options.iris.shaderPackSelection.title").getString();
+		shaderPacks = new OptionPage(shaderPacksTranslated, Theme.SHADERS, ImmutableList.of());
 		pages.add(shaderPacks);
 	}
 
 	@Inject(method = "setPage", at = @At("HEAD"), remap = false, cancellable = true)
 	private void iris$onSetPage(OptionPage page, CallbackInfo ci) {
 		if (page == shaderPacks) {
-			minecraft.setScreen(new ShaderPackScreen(this));
+			Minecraft.getInstance().setScreen(new ShaderPackScreen(this));
 			ci.cancel();
 		}
 	}

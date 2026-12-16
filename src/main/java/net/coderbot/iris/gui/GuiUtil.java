@@ -2,6 +2,7 @@ package net.coderbot.iris.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.cornea.pupil.client.gui.theme.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiComponent;
@@ -41,67 +42,19 @@ public final class GuiUtil {
 		client().getTextureManager().bind(IRIS_WIDGETS_TEX);
 	}
 
-	/**
-	 * Draws a button. Button textures must be mapped with the
-	 * same coordinates as those on the vanilla widgets texture.
-	 *
-	 * @param x X position of the left of the button
-	 * @param y Y position of the top of the button
-	 * @param width Width of the button, maximum 398
-	 * @param height Height of the button, maximum 20
-	 * @param hovered Whether the button is being hovered over with the mouse
-	 * @param disabled Whether the button should use the "disabled" texture
-	 */
+	/** Draws the background of a button or option in the shader pack screen. */
 	public static void drawButton(PoseStack poseStack, int x, int y, int width, int height, boolean hovered, boolean disabled) {
-		// Create variables for half of the width and height.
-		// Will not be exact when width and height are odd, but
-		// that case is handled within the draw calls.
-		int halfWidth = width / 2;
-		int halfHeight = height / 2;
+		Theme.rect(poseStack, x, y, x + width, y + height, disabled ? Theme.PANEL_LIGHT : Theme.PANEL);
 
-		// V offset for which button texture to use
-		int vOffset = disabled ? 46 : hovered ? 86 : 66;
-
-		// Sets RenderSystem to use solid white as the tint color for blend mode, and enables blend mode
-		RenderSystem.blendColor(1.0f, 1.0f, 1.0f, 1.0f);
-		RenderSystem.enableBlend();
-
-		// Sets RenderSystem to be able to use textures when drawing
-		RenderSystem.enableTexture();
-
-		// Top left section
-		GuiComponent.blit(poseStack, x, y, 0, vOffset, halfWidth, halfHeight, 256, 256);
-		// Top right section
-		GuiComponent.blit(poseStack, x + halfWidth, y, 200 - (width - halfWidth), vOffset, width - halfWidth, halfHeight, 256, 256);
-		// Bottom left section
-		GuiComponent.blit(poseStack, x, y + halfHeight, 0, vOffset + (20 - (height - halfHeight)), halfWidth, height - halfHeight, 256, 256);
-		// Bottom right section
-		GuiComponent.blit(poseStack, x + halfWidth, y + halfHeight, 200 - (width - halfWidth), vOffset + (20 - (height - halfHeight)), width - halfWidth, height - halfHeight, 256, 256);
+		if (hovered && !disabled) {
+			Theme.highlight(poseStack, x, y, x + width, y + height, Theme.SHADERS, false);
+		}
 	}
 
-	/**
-	 * Draws a translucent black panel
-	 * with a light border.
-	 *
-	 * @param x The x position of the panel
-	 * @param y The y position of the panel
-	 * @param width The width of the panel
-	 * @param height The height of the panel
-	 */
+	/** Draws an opaque panel, for text that covers other things. */
 	public static void drawPanel(PoseStack poseStack, int x, int y, int width, int height) {
-		int borderColor = 0xDEDEDEDE;
-		int innerColor = 0xDE000000;
-
-		// Top border section
-		GuiComponent.fill(poseStack, x, y, x + width, y + 1, borderColor);
-		// Bottom border section
-		GuiComponent.fill(poseStack, x, (y + height) - 1, x + width, y + height, borderColor);
-		// Left border section
-		GuiComponent.fill(poseStack, x, y + 1, x + 1, (y + height) - 1, borderColor);
-		// Right border section
-		GuiComponent.fill(poseStack, (x + width) - 1, y + 1, x + width, (y + height) - 1, borderColor);
-		// Inner section
-		GuiComponent.fill(poseStack, x + 1, y + 1, (x + width) - 1, (y + height) - 1, innerColor);
+		Theme.rect(poseStack, x, y, x + width, y + height, 0xF00E0E16);
+		Theme.rect(poseStack, x, y, x + width, y + 1, Theme.SHADERS);
 	}
 
 	/**

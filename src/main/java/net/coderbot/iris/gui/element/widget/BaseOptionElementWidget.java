@@ -1,6 +1,7 @@
 package net.coderbot.iris.gui.element.widget;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.cornea.pupil.client.gui.theme.Theme;
 import net.coderbot.iris.gui.GuiUtil;
 import net.coderbot.iris.gui.NavigationController;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
@@ -13,7 +14,6 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -22,7 +22,7 @@ import java.util.Optional;
 
 public abstract class BaseOptionElementWidget<T extends OptionMenuElement> extends CommentedElementWidget<T> {
 	protected static final Component SET_TO_DEFAULT = new TranslatableComponent("options.iris.setToDefault").withStyle(ChatFormatting.GREEN);
-	protected static final Component DIVIDER = new TextComponent(": ");
+	protected static final int VALUE_COLOR = Theme.textColor(Theme.SHADERS);
 
 	protected MutableComponent unmodifiedLabel;
 	protected ShaderPackScreen screen;
@@ -49,7 +49,7 @@ public abstract class BaseOptionElementWidget<T extends OptionMenuElement> exten
 	}
 
 	protected final void setLabel(MutableComponent label) {
-		this.label = label.copy().append(DIVIDER);
+		this.label = label.copy();
 		this.unmodifiedLabel = label;
 	}
 
@@ -61,10 +61,10 @@ public abstract class BaseOptionElementWidget<T extends OptionMenuElement> exten
 
 		// Determine the width of the value box
 		Font font = Minecraft.getInstance().font;
-		this.valueSectionWidth = Math.max(minValueSectionWidth, font.width(this.valueLabel) + 8);
+		this.valueSectionWidth = Math.max(minValueSectionWidth, font.width(this.valueLabel) + 6);
 
 		// Determine maximum width of trimmed label
-		this.maxLabelWidth = (width - 8) - this.valueSectionWidth;
+		this.maxLabelWidth = (width - 12) - this.valueSectionWidth;
 
 		// Lazy init of trimmed label, and make sure it is only trimmed when necessary
 		if (this.trimmedLabel == null || font.width(this.label) > this.maxLabelWidth != isLabelTrimmed) {
@@ -75,36 +75,16 @@ public abstract class BaseOptionElementWidget<T extends OptionMenuElement> exten
 		this.isLabelTrimmed = font.width(this.label) > this.maxLabelWidth;
 	}
 
-	protected final void renderOptionWithValue(PoseStack poseStack, int x, int y, int width, int height, boolean hovered, float sliderPosition, int sliderWidth) {
-		GuiUtil.bindIrisWidgetsTexture();
-
-		// Draw button background
-		GuiUtil.drawButton(poseStack, x, y, width, height, hovered, false);
-
-		// Draw the value box
-		GuiUtil.drawButton(poseStack, (x + width) - (this.valueSectionWidth + 2), y + 2, this.valueSectionWidth, height - 4, false, true);
-
-		// Draw the preview slider
-		if (sliderPosition >= 0) {
-			// Range of x values the slider can occupy
-			int sliderSpace = (this.valueSectionWidth - 4) - sliderWidth;
-
-			// Position of slider
-			int sliderPos = ((x + width) - this.valueSectionWidth) + (int)(sliderPosition * sliderSpace);
-
-			GuiUtil.drawButton(poseStack, sliderPos, y + 4, sliderWidth, height - 8, false, false);
-		}
+	protected final void renderOptionWithValue(PoseStack poseStack, int x, int y, int width, int height, boolean hovered) {
+		this.renderLabel(poseStack, x, y, width, height, hovered, y + 7);
 
 		Font font = Minecraft.getInstance().font;
-
-		// Draw the label
-		font.drawShadow(poseStack, this.trimmedLabel, x + 6, y + 7, 0xFFFFFF);
-		// Draw the value label
-		font.drawShadow(poseStack, this.valueLabel, (x + (width - 2)) - (int)(this.valueSectionWidth * 0.5) - (int)(font.width(this.valueLabel) * 0.5), y + 7, 0xFFFFFF);
+		font.drawShadow(poseStack, this.valueLabel, x + width - 6 - font.width(this.valueLabel), y + 7, VALUE_COLOR);
 	}
 
-	protected final void renderOptionWithValue(PoseStack poseStack, int x, int y, int width, int height, boolean hovered) {
-		this.renderOptionWithValue(poseStack, x, y, width, height, hovered, -1, 0);
+	protected final void renderLabel(PoseStack poseStack, int x, int y, int width, int height, boolean hovered, int textY) {
+		GuiUtil.drawButton(poseStack, x, y, width, height, hovered, false);
+		Minecraft.getInstance().font.drawShadow(poseStack, this.trimmedLabel, x + 6, textY, 0xFFFFFF);
 	}
 
 	protected final void tryRenderTooltip(PoseStack poseStack, int mouseX, int mouseY, boolean hovered) {
