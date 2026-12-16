@@ -10,10 +10,15 @@ import dev.cornea.pupil.client.gui.SodiumGameOptionPages;
 import dev.cornea.pupil.client.gui.SodiumOptionsGUI;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.colorspace.ColorSpace;
+import net.coderbot.iris.gui.FeatureMissingErrorScreen;
 import net.coderbot.iris.gui.option.IrisVideoSettings;
 import net.coderbot.iris.config.CorneaRuntimeSettings;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
 import net.coderbot.iris.pipeline.WorldRenderingPipeline;
+import net.coderbot.iris.shaderpack.option.OptionSet;
+import net.coderbot.iris.shaderpack.option.menu.OptionMenuContainer;
+import net.coderbot.iris.shaderpack.option.menu.OptionMenuElementScreen;
+import net.coderbot.iris.shaderpack.option.menu.OptionMenuOptionElement;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -44,14 +49,25 @@ import org.apache.logging.log4j.Logger;
 import org.lwjgl.Version;
 import org.lwjgl.glfw.GLFW;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.OptionalLong;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * Development-only automated screenshot and chunk-rebuild soak harness for M3 (Pupil).
@@ -62,7 +78,7 @@ public final class M3CaptureMod implements ClientModInitializer {
     private static final long WORLD_SEED = 424242L;
 
     private enum Phase {
-        WAIT_TITLE_SCREEN, CREATE_WORLD, WAIT_WORLD_JOIN, BUILD_STATIONS, WAIT_BUILD_SETTLE, SETTINGS, SELECT_PACK, SCENES, FINISH, DONE
+        WAIT_TITLE_SCREEN, CREATE_WORLD, WAIT_WORLD_JOIN, BUILD_STATIONS, WAIT_BUILD_SETTLE, SETTINGS, SELECT_PACK, SCENES, SWEEP, APPLY, FINISH, DONE
     }
 
     private enum Scene {
@@ -76,6 +92,10 @@ public final class M3CaptureMod implements ClientModInitializer {
     private static final String FEATURE_TEST_PACK = "cornea-feature-test";
     private final List<String> sceneReports = new ArrayList<>();
     private final List<String> featureReports = new ArrayList<>();
+
+    private final List<Map<String, String>> sweepSteps = new ArrayList<>();
+    private int sweepIndex;
+    private int sweepFailures;
 
     private File outputDir;
     private Phase phase = Phase.WAIT_TITLE_SCREEN;
@@ -136,6 +156,11 @@ public final class M3CaptureMod implements ClientModInitializer {
     private void tickStateMachine(Minecraft mc) throws IOException {
         switch (phase) {
             case WAIT_TITLE_SCREEN: {
+                if (mc.screen instanceof FeatureMissingErrorScreen && ++waitTicks >= 20) {
+                    capture(mc, "startup_message.png");
+                    clickButton(mc, "Back");
+                    waitTicks = 0;
+                }
                 if (mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
                     if (++waitTicks >= 45) {
                         transition(Phase.CREATE_WORLD);
@@ -204,11 +229,20 @@ public final class M3CaptureMod implements ClientModInitializer {
                 Iris.getIrisConfig().save();
                 Iris.reload();
                 sceneIndex = pack.equals(FEATURE_TEST_PACK) ? Scene.ENTITIES.ordinal() : 0;
-                transition(Phase.SCENES);
+                transition(Boolean.getBoolean("cornea.m3SweepOptions") ? Phase.SWEEP
+                        : System.getProperty("cornea.m3ApplyOptions", "").isEmpty() ? Phase.SCENES : Phase.APPLY);
+                break;
+            }
+            case SWEEP: {
+                tickSweep(mc);
                 break;
             }
             case SCENES: {
                 tickScene(mc, Scene.values()[sceneIndex]);
+                break;
+            }
+            case APPLY: {
+                tickApply(mc);
                 break;
             }
             case FINISH: {
@@ -220,6 +254,129 @@ public final class M3CaptureMod implements ClientModInitializer {
                 break;
             }
             case DONE:
+            default:
+                break;
+        }
+    }
+
+    /**
+     * Applies every value of every option of the pack, one at a time, and reports the ones that don't compile. Draws a
+     * frame with each, because Pupil compiles its terrain programs when it first draws.
+     */
+    private void tickSweep(Minecraft mc) throws IOException {
+        String pack = packs[packIndex];
+
+        if (!stepPrepared) {
+            stepPrepared = true;
+            sweepSteps.clear();
+            sweepIndex = -1;
+            sweepFailures = 0;
+            OptionSet options = Iris.getCurrentPack().get().getShaderPackOptions().getOptionSet();
+            OptionMenuContainer menu = Iris.getCurrentPack().get().getMenuContainer();
+            List<OptionMenuElementScreen> screens = new ArrayList<>(menu.subScreens.values());
+            screens.add(menu.mainScreen);
+            Set<String> visible = screens.stream().flatMap(screen -> screen.elements.stream())
+                    .filter(element -> element instanceof OptionMenuOptionElement)
+                    .map(element -> ((OptionMenuOptionElement) element).optionId).collect(Collectors.toSet());
+            visible.retainAll(findNamesInConditions(new File(mc.gameDirectory, "shaderpacks/" + pack)));
+            // Takes a while, so stay out of the way.
+            GLFW.glfwHideWindow(mc.getWindow().getWindow());
+            options.getBooleanOptions().forEach((name, option) -> {
+                if (visible.contains(name)) {
+                    sweepSteps.add(Collections.singletonMap(name, Boolean.toString(!option.getOption().getDefaultValue())));
+                }
+            });
+            options.getStringOptions().forEach((name, option) -> {
+                if (!visible.contains(name)) {
+                    return;
+                }
+
+                List<String> values = new ArrayList<>(option.getOption().getAllowedValues());
+                values.remove(option.getOption().getDefaultValue());
+                // Sliders that also switch something: both ends are enough
+                if (values.size() > 8 || values.stream().anyMatch(value -> value.contains("."))) {
+                    values = new ArrayList<>(new LinkedHashSet<>(Arrays.asList(values.get(0), values.get(values.size() - 1))));
+                }
+                values.forEach(value -> sweepSteps.add(Collections.singletonMap(name, value)));
+            });
+            menu.getProfiles().forEach((name, profile) -> sweepSteps.add(profile.optionValues));
+            LOGGER.info("SWEEP {}: {} steps", pack, sweepSteps.size());
+        } else if (++waitTicks % 2 == 0) {
+            return;
+        }
+
+        if (sweepIndex >= 0 && (Iris.isFallback() || Iris.getLoadProblem().isPresent())) {
+            sweepFailures++;
+            LOGGER.error("SWEEP {} {} {}: {}", pack, Iris.isFallback() ? "SHADERS OFF" : "left out", sweepSteps.get(sweepIndex),
+                    Iris.getLoadProblem().map(problem -> problem.getChatMessage().getString()).orElse("no message"));
+        }
+
+        Files.deleteIfExists(new File(mc.gameDirectory, "shaderpacks/" + pack + ".txt").toPath());
+
+        if (++sweepIndex < sweepSteps.size()) {
+            Iris.getShaderPackOptionQueue().putAll(sweepSteps.get(sweepIndex));
+            Iris.reload();
+        } else {
+            LOGGER.info("SWEEP {}: {} of {} steps failed, glErrors={}", pack, sweepFailures, sweepSteps.size(), GlCoreContext.get().getGlErrorCount());
+            transition(++packIndex < packs.length ? Phase.SELECT_PACK : Phase.FINISH);
+        }
+    }
+
+    /** Only options in preprocessor conditions can break a shader. The others are just numbers in it. */
+    private static Set<String> findNamesInConditions(File pack) throws IOException {
+        Set<String> names = new HashSet<>();
+
+        try (ZipFile zip = new ZipFile(pack)) {
+            for (ZipEntry entry : Collections.list(zip.entries())) {
+                if (!entry.getName().matches(".*\\.(glsl|[vfgc]sh|tcs|tes|properties|inc|settings)")) {
+                    continue;
+                }
+
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(zip.getInputStream(entry), StandardCharsets.ISO_8859_1))) {
+                    for (String line = reader.readLine(); line != null; line = reader.readLine()) {
+                        if (line.matches("\\s*#\\s*(el)?if.*") || line.contains(".enabled")) {
+                            names.addAll(Arrays.asList(line.split("\\W+")));
+                        }
+                    }
+                }
+            }
+        }
+
+        return names;
+    }
+
+    /**
+     * Changes settings ("A=1,B=false") in the shader pack screen the way a player does, and goes back to the game.
+     */
+    private void tickApply(Minecraft mc) throws IOException {
+        String pack = packs[packIndex].replace(".zip", "");
+
+        switch (++waitTicks) {
+            case 60:
+                mc.setScreen(new ShaderPackScreen(null));
+                clickButton(mc, "Shader Pack Settings...");
+                break;
+            case 70:
+                for (String option : System.getProperty("cornea.m3ApplyOptions").split(",")) {
+                    Iris.getShaderPackOptionQueue().put(option.split("=")[0], option.split("=")[1]);
+                }
+                clickButton(mc, "Apply");
+                break;
+            case 90:
+                capture(mc, pack + "_apply_1_screen.png");
+                if (mc.screen instanceof FeatureMissingErrorScreen) {
+                    clickButton(mc, "Back");
+                }
+                clickButton(mc, "Done");
+                break;
+            case 140: {
+                capture(mc, pack + "_apply_2_game.png");
+                WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+                LOGGER.info("APPLY {}: pipeline={} fallback={} options={}", pack, pipeline.getClass().getSimpleName(), Iris.isFallback(),
+                        Iris.getCurrentPack().map(p -> p.getShaderPackOptions().getOptionValues().getOptionsChanged()).orElse(-1));
+                transition(++packIndex < packs.length ? Phase.SELECT_PACK : Phase.FINISH);
+                break;
+            }
             default:
                 break;
         }

@@ -7,6 +7,12 @@ public abstract class GlResource {
 	protected GlResource(int id) {
 		this.id = id;
 		isValid = true;
+
+		ResourceTracker.onCreated(() -> {
+			if (isValid) {
+				destroy();
+			}
+		});
 	}
 
 	public final void destroy() {

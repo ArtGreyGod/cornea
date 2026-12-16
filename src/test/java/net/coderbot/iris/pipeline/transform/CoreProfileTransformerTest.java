@@ -275,4 +275,15 @@ public class CoreProfileTransformerTest {
 		assertContains(fragment, "layout(location=0)out vec4 outColor0;");
 		assertContains(normalize(result.get(PatchShaderType.TESS_EVAL)), "patch in ivec3 iris_entityInfoTCS;");
 	}
+
+	@Test
+	void declaresStandardUniformsThatThePackForgot() {
+		String result = compositeFragment("#version 130\nuniform float far;\nfloat f(int moonPhase) { return far * moonPhase; }\n"
+				+ "void main() { float wetness = f(worldDay % 9); gl_FragColor = vec4(wetness * worldTime); }");
+		assertContains(result, "uniform int worldDay;");
+		assertContains(result, "uniform int worldTime;");
+		assertEquals(1, count(result, "uniform float far;"), result);
+		assertLacks(result, "uniform int moonPhase;");
+		assertLacks(result, "uniform float wetness;");
+	}
 }

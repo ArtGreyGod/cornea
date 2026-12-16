@@ -38,6 +38,8 @@ loom {
                 source(sourceSets.m3Capture)
                 property('cornea.m3OutputDir', file("build/capture/${folder}").absolutePath)
                 property('cornea.m3Packs', providers.gradleProperty('m3Packs').getOrElse(packs))
+                property('cornea.m3SweepOptions', providers.gradleProperty('m3SweepOptions').getOrElse('false'))
+                property('cornea.m3ApplyOptions', providers.gradleProperty('m3ApplyOptions').getOrElse(''))
                 property('cornea.glErrorCheck', 'true')
                 property('cornea.colorSpace', providers.gradleProperty('colorSpace').getOrElse('SRGB'))
                 if (folder == 'vanilla-fallback') {
@@ -259,6 +261,8 @@ tasks.register('runM3ProductionCapture', net.fabricmc.loom.task.prod.ClientProdu
             "-Dcornea.m3Packs=${providers.gradleProperty('m3Packs').getOrElse('MakeUp-UltraFast-9.3h.zip,BSL_v10.1.3.zip,off')}",
             "-Dcornea.colorSpace=${providers.gradleProperty('colorSpace').getOrElse('SRGB')}",
             "-Dcornea.m3TestSettings=${providers.gradleProperty('m3TestSettings').getOrElse('false')}",
+            "-Dcornea.m3SweepOptions=${providers.gradleProperty('m3SweepOptions').getOrElse('false')}",
+            "-Dcornea.m3ApplyOptions=${providers.gradleProperty('m3ApplyOptions').getOrElse('')}",
             '-Dcornea.glErrorCheck=true')
     def zulu8Java = new File(System.getProperty('user.home'), 'Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home/bin/java')
     if (isMacArm64) {

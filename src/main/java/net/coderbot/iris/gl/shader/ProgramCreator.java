@@ -48,7 +48,8 @@ public class ProgramCreator {
 		int result = GlStateManager.glGetProgrami(program, GL20C.GL_LINK_STATUS);
 
 		if (result != GL20C.GL_TRUE) {
-			throw new RuntimeException("Shader program linking failed, see log for details");
+			GlStateManager.glDeleteProgram(program);
+			throw new ShaderCompileException(name, log);
 		}
 
 		return program;

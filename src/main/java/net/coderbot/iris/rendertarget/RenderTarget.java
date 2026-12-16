@@ -2,6 +2,7 @@ package net.coderbot.iris.rendertarget;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.coderbot.iris.gl.IrisRenderSystem;
+import net.coderbot.iris.gl.ResourceTracker;
 import net.coderbot.iris.gl.texture.InternalTextureFormat;
 import net.coderbot.iris.gl.texture.PixelFormat;
 import net.coderbot.iris.gl.texture.PixelType;
@@ -49,6 +50,12 @@ public class RenderTarget {
 		// Clean up after ourselves
 		// This is strictly defensive to ensure that other buggy code doesn't tamper with our textures
 		GlStateManager._bindTexture(0);
+
+		ResourceTracker.onCreated(() -> {
+			if (isValid) {
+				destroy();
+			}
+		});
 	}
 
 	private void setupTexture(int texture, int width, int height, boolean allowsLinear) {

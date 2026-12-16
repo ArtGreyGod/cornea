@@ -196,6 +196,7 @@ public class CoreProfileTransformer {
 
 		replaceBuiltinVaryings(t, tree, root, type, usedVaryings);
 		replaceUniforms(t, tree, root);
+		declareMissingUniforms(t, tree, root);
 
 		// Packs can do the alpha test by themselves with this uniform.
 		if (snapshot(root, "alphaTestRef").stream().anyMatch(id -> id.getParent() instanceof DeclarationMember)) {
@@ -206,6 +207,45 @@ public class CoreProfileTransformer {
 		if (root.identifierIndex.has("iris_ffAlphaTestRef")) {
 			declareOnce(t, tree, root, "iris_ffAlphaTestRef", "uniform float iris_ffAlphaTestRef;");
 		}
+	}
+
+	/** Uniforms that every pack can use, by type. */
+	private static final Map<String, String> STANDARD_UNIFORMS = new HashMap<>();
+
+	static {
+		String[] uniforms = {
+				"int worldTime worldDay moonPhase frameCounter isEyeInWater heldItemId heldItemId2 heldBlockLightValue "
+						+ "heldBlockLightValue2 hideGUI",
+				"float frameTime frameTimeCounter sunAngle shadowAngle rainStrength aspectRatio viewWidth viewHeight near far "
+						+ "wetness eyeAltitude nightVision blindness screenBrightness playerMood",
+				"vec3 sunPosition moonPosition shadowLightPosition upPosition cameraPosition previousCameraPosition fogColor "
+						+ "skyColor",
+				"ivec2 eyeBrightness eyeBrightnessSmooth atlasSize",
+				"mat4 gbufferModelView gbufferModelViewInverse gbufferPreviousModelView gbufferProjection "
+						+ "gbufferProjectionInverse gbufferPreviousProjection shadowProjection shadowProjectionInverse "
+						+ "shadowModelView shadowModelViewInverse"
+		};
+
+		for (String line : uniforms) {
+			String[] words = line.split(" ");
+			for (int i = 1; i < words.length; i++) {
+				STANDARD_UNIFORMS.put(words[i], words[0]);
+			}
+		}
+	}
+
+	/**
+	 * Some packs forget to declare a uniform if one setting is on and another one is off. For example, Solas needs
+	 * {@code worldDay} for its aurora, but only declares it for its cloud shadows.
+	 */
+	private static void declareMissingUniforms(ASTParser t, TranslationUnit tree, Root root) {
+		STANDARD_UNIFORMS.forEach((name, type) -> {
+			List<Identifier> uses = snapshot(root, name);
+
+			if (!uses.isEmpty() && uses.stream().allMatch(use -> use.getParent() instanceof ReferenceExpression)) {
+				inject(t, tree, "uniform " + type + " " + name + ";");
+			}
+		});
 	}
 
 	/** The uniforms that hold IDs of the rendered thing, in the order that they have in {@code iris_Entity}. */
