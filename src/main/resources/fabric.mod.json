@@ -5,10 +5,13 @@
   "name": "Cornea",
   "description": "A shader mod for Minecraft 1.16.1 compatible with existing shader packs. Based on Iris by IrisShaders.",
   "authors": [
-    "coderbot",
-    "IMS212",
-    "Justsnoopy30",
-    "FoundationGames"
+    "Cornea Contributors"
+  ],
+  "contributors": [
+    "coderbot (Iris)",
+    "IMS212 (Iris)",
+    "Justsnoopy30 (Iris)",
+    "FoundationGames (Iris)"
   ],
   "license": "LGPL-3.0-only",
   "icon": "assets/cornea/cornea-logo.png",

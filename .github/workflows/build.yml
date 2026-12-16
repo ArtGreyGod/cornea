@@ -1,9 +1,13 @@
 name: Build
 
+# Only checks that it compiles and that the tests pass. Built jars are not published on purpose.
 on:
   push:
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -14,32 +18,30 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - name: Checkout cornea
+      - name: Check out cornea
         uses: actions/checkout@v4
         with:
           path: cornea
 
-      # Once remote repositories exist, check out sibling repos alongside cornea so
-      # settings.gradle's `includeBuild("../cornea-glcore")` and `includeBuild("../pupil")`
-      # resolve them automatically (or resolve from Maven Local with `-PdisableComposite=true`):
-      #
-      # - name: Checkout cornea-glcore
-      #   uses: actions/checkout@v4
-      #   with:
-      #     repository: <owner>/cornea-glcore
-      #     path: cornea-glcore
-      #
-      # - name: Checkout pupil
-      #   uses: actions/checkout@v4
-      #   with:
-      #     repository: <owner>/pupil
-      #     path: pupil
+      - name: Check out cornea-glcore
+        uses: actions/checkout@v4
+        with:
+          repository: ArtGreyGod/cornea-glcore
+          path: cornea-glcore
 
-      - name: Set up Java 21 (Gradle / Loom toolchain)
+      - name: Check out pupil
+        uses: actions/checkout@v4
+        with:
+          repository: ArtGreyGod/pupil
+          path: pupil
+
+      - name: Set up Java 8 (compiler) and 21 (Gradle)
         uses: actions/setup-java@v4
         with:
           distribution: zulu
-          java-version: '21'
+          java-version: |
+            8
+            21
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -47,15 +49,4 @@ jobs:
       - name: Build with Gradle
         working-directory: cornea
         shell: bash
-        run: ./gradlew build
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: cornea-${{ matrix.os }}
-          path: |
-            cornea/build/libs/*.jar
-            !cornea/build/libs/*-sources.jar
-          if-no-files-found: error
-
-  # Planned for M3+: Linux Mesa llvmpipe headless smoke test per spec §7.
+        run: ./gradlew build -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_8_ARM64
