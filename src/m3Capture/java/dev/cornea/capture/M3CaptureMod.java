@@ -64,6 +64,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -76,6 +77,7 @@ public final class M3CaptureMod implements ClientModInitializer {
     private static final Logger LOGGER = LogManager.getLogger("cornea-m3-capture");
     private static final String WORLD_FOLDER_NAME = "cornea_m3_world";
     private static final long WORLD_SEED = 424242L;
+    private static final String GUIDE = System.getProperty("cornea.m3Guide");
 
     private enum Phase {
         WAIT_TITLE_SCREEN, CREATE_WORLD, WAIT_WORLD_JOIN, BUILD_STATIONS, WAIT_BUILD_SETTLE, SETTINGS, SELECT_PACK, SCENES, SWEEP, APPLY, FINISH, DONE
@@ -196,6 +198,11 @@ public final class M3CaptureMod implements ClientModInitializer {
                 );
                 WorldGenSettings worldGen = WorldGenSettings.makeDefault()
                         .withSeed(false, OptionalLong.of(WORLD_SEED));
+                if (GUIDE != null) {
+                    Properties flat = new Properties();
+                    flat.setProperty("level-type", "flat");
+                    worldGen = WorldGenSettings.create(flat);
+                }
                 mc.createLevel(WORLD_FOLDER_NAME, settings, RegistryAccess.builtin(), worldGen);
                 transition(Phase.WAIT_WORLD_JOIN);
                 break;
@@ -211,8 +218,12 @@ public final class M3CaptureMod implements ClientModInitializer {
             case BUILD_STATIONS: {
                 if (!stepPrepared) {
                     stepPrepared = true;
-                    IntegratedServer server = mc.getSingleplayerServer();
-                    server.execute(() -> prepareWorldStations(server));
+                    if (GUIDE == null) {
+                        IntegratedServer server = mc.getSingleplayerServer();
+                        server.execute(() -> prepareWorldStations(server));
+                    } else {
+                        typeCommandsFromGuide(mc);
+                    }
                 }
                 if (++waitTicks >= 25) {
                     transition(Phase.WAIT_BUILD_SETTLE);
@@ -220,6 +231,10 @@ public final class M3CaptureMod implements ClientModInitializer {
                 break;
             }
             case WAIT_BUILD_SETTLE: {
+                if (GUIDE != null) {
+                    transition(Phase.SELECT_PACK);
+                    break;
+                }
                 if (!stepPrepared) {
                     stepPrepared = true;
                     teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, 180.0f, 8.0f);
@@ -389,8 +404,8 @@ public final class M3CaptureMod implements ClientModInitializer {
                 break;
             case 94:
                 capture(mc, pack + "_apply_1_settings.png");
-                // A page in the settings of the pack. Its options are about the same everywhere.
-                click(mc, 176, 131);
+                // Opens a page in the settings of most packs. Some have nothing there.
+                mc.screen.mouseClicked(176, 131, 0);
                 GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), 176 * 3, 107 * 3);
                 break;
             case 124:
@@ -698,6 +713,16 @@ public final class M3CaptureMod implements ClientModInitializer {
             transition(Phase.SELECT_PACK);
         } else {
             transition(Phase.FINISH);
+        }
+    }
+
+    /** Types the commands of docs/windows-test.md into the chat, to check that following the guide makes all tiles green. */
+    private static void typeCommandsFromGuide(Minecraft mc) throws IOException {
+        for (String line : Files.readAllLines(new File(GUIDE).toPath())) {
+            if (line.trim().startsWith("/") && line.startsWith("   ")) {
+                LOGGER.info("GUIDE {}", line.trim());
+                mc.player.chat(line.trim());
+            }
         }
     }
 

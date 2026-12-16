@@ -1,0 +1,6 @@
+{"renderer": "Apple M4", "gl": "2.1 Metal - 91.7", "java": "1.8.0_514", "framebuffer": "1280x720", "renderDistance": 12, "results": [
+{"setup": "minecraft", "pack": "off", "scene": "build", "seconds": 0.85},
+{"setup": "minecraft", "pack": "off", "scene": "stand", "frames": 3355, "fps": 337.2, "low1": 141.2, "medianMs": 2.484, "maxMs": 19.1},
+{"setup": "minecraft", "pack": "off", "scene": "turn", "frames": 4417, "fps": 370.8, "low1": 133.5, "medianMs": 2.250, "maxMs": 15.0},
+{"setup": "minecraft", "pack": "off", "scene": "fly", "frames": 6297, "fps": 350.8, "low1": 119.1, "medianMs": 2.470, "maxMs": 14.1}
+]}

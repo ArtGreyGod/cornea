@@ -1,0 +1,18 @@
+{"renderer": "Apple M4", "gl": "4.1 Metal - 91.7", "java": "1.8.0_514", "framebuffer": "2560x1440", "renderDistance": 12, "results": [
+{"setup": "pupil", "pack": "off", "scene": "build", "seconds": 0.10},
+{"setup": "pupil", "pack": "off", "scene": "stand", "frames": 2441, "fps": 245.4, "low1": 124.0, "medianMs": 3.767, "maxMs": 11.2},
+{"setup": "pupil", "pack": "off", "scene": "turn", "frames": 3049, "fps": 260.4, "low1": 120.3, "medianMs": 3.454, "maxMs": 14.6},
+{"setup": "pupil", "pack": "off", "scene": "fly", "frames": 5033, "fps": 280.4, "low1": 93.0, "medianMs": 3.055, "maxMs": 19.9},
+{"setup": "pupil", "pack": "MakeUp-UltraFast-9.3h.zip", "scene": "build", "seconds": 5.71},
+{"setup": "pupil", "pack": "MakeUp-UltraFast-9.3h.zip", "scene": "stand", "frames": 712, "fps": 71.5, "low1": 45.0, "medianMs": 13.838, "maxMs": 36.0},
+{"setup": "pupil", "pack": "MakeUp-UltraFast-9.3h.zip", "scene": "turn", "frames": 832, "fps": 71.7, "low1": 48.9, "medianMs": 13.840, "maxMs": 30.0},
+{"setup": "pupil", "pack": "MakeUp-UltraFast-9.3h.zip", "scene": "fly", "frames": 1378, "fps": 76.7, "low1": 40.9, "medianMs": 12.860, "maxMs": 29.4},
+{"setup": "pupil", "pack": "BSL_v10.1.3.zip", "scene": "build", "seconds": 5.19},
+{"setup": "pupil", "pack": "BSL_v10.1.3.zip", "scene": "stand", "frames": 438, "fps": 44.1, "low1": 24.4, "medianMs": 22.828, "maxMs": 69.9},
+{"setup": "pupil", "pack": "BSL_v10.1.3.zip", "scene": "turn", "frames": 499, "fps": 43.2, "low1": 27.6, "medianMs": 22.903, "maxMs": 36.9},
+{"setup": "pupil", "pack": "BSL_v10.1.3.zip", "scene": "fly", "frames": 867, "fps": 48.3, "low1": 26.2, "medianMs": 20.450, "maxMs": 73.9},
+{"setup": "pupil", "pack": "ComplementaryReimagined_r5.6.1.zip", "scene": "build", "seconds": 5.59},
+{"setup": "pupil", "pack": "ComplementaryReimagined_r5.6.1.zip", "scene": "stand", "frames": 331, "fps": 33.2, "low1": 21.4, "medianMs": 29.914, "maxMs": 66.2},
+{"setup": "pupil", "pack": "ComplementaryReimagined_r5.6.1.zip", "scene": "turn", "frames": 389, "fps": 33.8, "low1": 24.6, "medianMs": 29.249, "maxMs": 41.2},
+{"setup": "pupil", "pack": "ComplementaryReimagined_r5.6.1.zip", "scene": "fly", "frames": 657, "fps": 36.6, "low1": 23.5, "medianMs": 26.845, "maxMs": 69.2}
+]}

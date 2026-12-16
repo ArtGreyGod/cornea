@@ -1,6 +1,6 @@
 name: Build
 
-# Only checks that it compiles and that the tests pass. Built jars are not published on purpose.
+# Only checks that it compiles and that the tests pass. Releases are made by hand, from a build that was tested in the game.
 on:
   push:
   pull_request:

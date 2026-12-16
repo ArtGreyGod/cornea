@@ -18,3 +18,5 @@ Third-Party Credits
 - Sodium by CaffeineMC (tags mc1.16.1-0.1.0, mc1.16.5-0.2.0, LGPL-3.0-only)
   https://github.com/CaffeineMC/sodium
   Pupil is a backport of Sodium 0.2.0 by CaffeineMC.
+
+The libraries inside the jar and their licenses are listed in THIRD_PARTY_LICENSES.md.

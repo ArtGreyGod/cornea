@@ -20,6 +20,10 @@ sourceSets {
         resources.srcDirs = ['src/main/resources', 'src/sodiumCompatibility/resources', 'src/vendored/resources']
         compileClasspath += sourceSets.headers.output
     }
+    // Doesn't use any classes of Cornea, so that it also runs in unmodified Minecraft.
+    benchmark {
+        compileClasspath += main.compileClasspath
+    }
     m3Capture {
         compileClasspath += main.compileClasspath + main.output
         runtimeClasspath += main.runtimeClasspath + main.output
@@ -29,6 +33,7 @@ sourceSets {
 loom {
     accessWidenerPath = file('src/main/resources/cornea.accesswidener')
     createRemapConfigurations(sourceSets.m3Capture)
+    createRemapConfigurations(sourceSets.benchmark)
 
     runs {
         def packs = 'MakeUp-UltraFast-9.3h.zip,BSL_v10.1.3.zip,off'
@@ -116,6 +121,12 @@ dependencies {
         exclude group: 'net.fabricmc', module: 'fabric-loader'
     }
     modM3CaptureImplementation(fabricApi.module("fabric-lifecycle-events-v1", project.fabric_api_version)) {
+        exclude group: 'net.fabricmc', module: 'fabric-loader'
+    }
+    modBenchmarkImplementation(fabricApi.module("fabric-api-base", project.fabric_api_version)) {
+        exclude group: 'net.fabricmc', module: 'fabric-loader'
+    }
+    modBenchmarkImplementation(fabricApi.module("fabric-lifecycle-events-v1", project.fabric_api_version)) {
         exclude group: 'net.fabricmc', module: 'fabric-loader'
     }
     include fabricApi.module("fabric-key-binding-api-v1", project.fabric_api_version)
@@ -264,6 +275,9 @@ tasks.register('runM3ProductionCapture', net.fabricmc.loom.task.prod.ClientProdu
             "-Dcornea.m3SweepOptions=${providers.gradleProperty('m3SweepOptions').getOrElse('false')}",
             "-Dcornea.m3ApplyOptions=${providers.gradleProperty('m3ApplyOptions').getOrElse('')}",
             '-Dcornea.glErrorCheck=true')
+    if (providers.gradleProperty('m3Guide').isPresent()) {
+        jvmArgs.add("-Dcornea.m3Guide=${file(providers.gradleProperty('m3Guide').get())}")
+    }
     def zulu8Java = new File(System.getProperty('user.home'), 'Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home/bin/java')
     if (isMacArm64) {
         dependsOn tasks.named('extractLwjglArm64Natives')
@@ -273,6 +287,46 @@ tasks.register('runM3ProductionCapture', net.fabricmc.loom.task.prod.ClientProdu
                 languageVersion = JavaLanguageVersion.of(8)
                 vendor = JvmVendorSpec.AZUL
             }
+        }
+    }
+}
+
+// Measures frame times with the packaged jar. Use tools/benchmark.py, which runs all combinations.
+tasks.register('benchmarkJar', Jar) {
+    from sourceSets.benchmark.output
+    archiveClassifier = 'benchmark-dev'
+    destinationDirectory = layout.buildDirectory.dir('benchmark-mod')
+}
+
+tasks.register('remapBenchmarkJar', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = tasks.named('benchmarkJar').flatMap { it.archiveFile }
+    classpath.from(sourceSets.benchmark.compileClasspath)
+    addNestedDependencies = false
+    archiveClassifier = 'benchmark'
+    destinationDirectory = layout.buildDirectory.dir('benchmark-mod')
+}
+
+tasks.register('runBenchmark', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    // "minecraft" is without Cornea, "pupil-off" uses the chunk rendering of vanilla.
+    def setup = providers.gradleProperty('benchmarkSetup').getOrElse('pupil')
+    mods.setFrom(tasks.named('remapBenchmarkJar'), configurations.named('productionRuntimeMods'))
+    if (setup != 'minecraft') {
+        mods.from(tasks.named('remapJar'))
+    }
+    runDir = layout.projectDirectory.dir('run/benchmark')
+    def size = providers.gradleProperty('benchmarkSize').getOrElse('1280x720').split('x')
+    programArgs.addAll('--width', size[0], '--height', size[1])
+    jvmArgs.addAll('-Xms3G', '-Xmx3G',
+            "-Dcornea.benchmark.setup=${setup}",
+            "-Dcornea.benchmark.output=${providers.gradleProperty('benchmarkOutput').getOrElse('')}",
+            "-Dcornea.benchmark.packs=${setup == 'minecraft' ? 'off' : providers.gradleProperty('benchmarkPacks').getOrElse('off')}",
+            "-Dcornea.disablePupil=${setup == 'pupil-off'}")
+    if (isMacArm64) {
+        dependsOn tasks.named('extractLwjglArm64Natives')
+        jvmArgs.add("-Dorg.lwjgl.librarypath=${layout.buildDirectory.dir('lwjgl-natives-macos-arm64').get().asFile}")
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(8)
+            vendor = JvmVendorSpec.AZUL
         }
     }
 }
@@ -320,6 +374,7 @@ jar {
     from(["LICENSE", "COPYING", "NOTICE"]) {
         rename { "${it}_${archivesBase}" }
     }
+    from("THIRD_PARTY_LICENSES.md")
 }
 
 publishing {

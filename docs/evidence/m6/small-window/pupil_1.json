@@ -1,0 +1,6 @@
+{"renderer": "Apple M4", "gl": "4.1 Metal - 91.7", "java": "1.8.0_514", "framebuffer": "1280x720", "renderDistance": 12, "results": [
+{"setup": "pupil", "pack": "off", "scene": "build", "seconds": 0.10},
+{"setup": "pupil", "pack": "off", "scene": "stand", "frames": 4262, "fps": 428.3, "low1": 166.4, "medianMs": 1.887, "maxMs": 14.0},
+{"setup": "pupil", "pack": "off", "scene": "turn", "frames": 5449, "fps": 457.4, "low1": 179.1, "medianMs": 1.795, "maxMs": 14.3},
+{"setup": "pupil", "pack": "off", "scene": "fly", "frames": 8325, "fps": 463.8, "low1": 130.7, "medianMs": 1.769, "maxMs": 19.6}
+]}
