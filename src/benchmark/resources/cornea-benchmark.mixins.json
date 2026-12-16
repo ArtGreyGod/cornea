@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "dev.cornea.benchmark.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "WindowMixin"
+  ]
+}

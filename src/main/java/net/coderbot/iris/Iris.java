@@ -213,7 +213,7 @@ public class Iris {
 		PBRTextureManager.INSTANCE.init();
 
 		// Only load the shader pack when we can access OpenGL
-		loadShaderpack();
+		loadShaderpackOrReport();
 	}
 
 	public static void duringRenderSystemInit() {
@@ -588,8 +588,8 @@ public class Iris {
 			} catch (ZipError zipError) {
 				// Java 8 seems to throw a ZipError instead of a subclass of IOException
 				Iris.logger.warn("The ZIP at " + pack + " is corrupt");
-			} catch (IOException ignored) {
-				// ignored, not a valid shader pack.
+			} catch (IOException | FileSystemNotFoundException ignored) {
+				// ignored, not a valid shader pack. The second one means on Java 8 that the file doesn't exist.
 			}
 		}
 
@@ -657,6 +657,18 @@ public class Iris {
 		destroyEverything();
 
 		// Load the new shaderpack
+		loadShaderpackOrReport();
+
+		// Very important - we need to re-create the pipeline straight away.
+		// https://github.com/IrisShaders/Iris/issues/1330
+		//
+		// In the menu it's not needed yet, but that way the player finds out right away if the pack doesn't work.
+		if (Minecraft.getInstance().level != null || (lastDimension != null && Minecraft.getInstance().getOverlay() == null)) {
+			Iris.getPipelineManager().preparePipeline(Iris.getCurrentDimension());
+		}
+	}
+
+	private static void loadShaderpackOrReport() {
 		loadError = null;
 		setLoadProblem(null);
 		loadShaderpack();
@@ -666,14 +678,6 @@ public class Iris {
 		} else if (fallback) {
 			setLoadProblem(PackLoadProblem.packFailed(irisConfig.getShaderPackName().orElse(""),
 					new IOException("the file is missing, damaged or not a shader pack")));
-		}
-
-		// Very important - we need to re-create the pipeline straight away.
-		// https://github.com/IrisShaders/Iris/issues/1330
-		//
-		// In the menu it's not needed yet, but that way the player finds out right away if the pack doesn't work.
-		if (Minecraft.getInstance().level != null || (lastDimension != null && Minecraft.getInstance().getOverlay() == null)) {
-			Iris.getPipelineManager().preparePipeline(Iris.getCurrentDimension());
 		}
 	}
 

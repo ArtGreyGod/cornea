@@ -9,12 +9,27 @@ Shader packs for **Minecraft 1.16.1** on Fabric, on both macOS (Apple Silicon) a
 
 ## Status
 
-A personal project in development. There are no downloads, only the source code.
+This is a beta.
 
 - **macOS (M4):** Complementary Reimagined, BSL, MakeUp, Solas and Mellow work.
-- **Windows:** not tested yet.
+- **Windows:** it builds, but nobody has played it yet. [You can help to test it](docs/windows-test.md).
 - **Not possible on macOS:** compute shaders, shader storage buffers and custom images, because its OpenGL stops at 4.1. If a
   setting of a pack needs them, Cornea leaves it out and says so.
+
+## Installing
+
+1. Make an instance with Minecraft **1.16.1** and **Fabric**, for example in [Prism Launcher](https://prismlauncher.org).
+2. Put the jar from the [releases page](https://github.com/ArtGreyGod/cornea/releases) into its `mods` folder. Nothing else is
+   needed. It doesn't work together with Sodium, Iris or OptiFine.
+3. Put shader packs into `shaderpacks`, and choose one in **Options → Video Settings → Shader Packs**.
+
+**Macs with Apple Silicon:** in Prism, change the version of LWJGL 3 to **3.3.1** (Edit → Version), and use a Java 8 for ARM, such as
+[Azul Zulu](https://www.azul.com/downloads/?version=java-8-lts&os=macos&architecture=arm-64-bit&package=jdk).
+
+## Speed
+
+Without shaders, on an M4 at 1280x720 pixels, it is 23 to 32% faster than Minecraft without mods.
+[All measurements](docs/evidence/m6/README.md).
 
 ## Parts
 
@@ -47,4 +62,5 @@ Iris commit in the history is an unchanged import of Iris 1.4.5, so `git diff` s
 
 ## License
 
-[LGPL-3.0-only](LICENSE). See [NOTICE](NOTICE) for credits.
+[LGPL-3.0-only](LICENSE). See [NOTICE](NOTICE) for credits, and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the
+libraries inside the jar.

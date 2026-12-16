@@ -1,0 +1,388 @@
+/*
+ * Part of Cornea. Licensed under the GNU Lesser General Public License v3.0.
+ */
+package dev.cornea.benchmark;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.AmbientOcclusionStatus;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.GraphicsStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.util.FrameTimer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.DataPackConfig;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.levelgen.WorldGenSettings;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.lwjgl.opengl.GL11C;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.OptionalLong;
+
+/**
+ * Flies through the same world with each shader pack and writes the frame times. This must not use any classes of Cornea
+ * directly, because it also runs without it.
+ */
+public class BenchmarkMod implements ClientModInitializer {
+    private static final Logger LOGGER = LogManager.getLogger("cornea-benchmark");
+    private static final String WORLD = "benchmark";
+    private static final int RENDER_DISTANCE = Integer.getInteger("cornea.benchmark.distance", 12);
+
+    private static final double X = 0.5, Y = 112, Z = 0.5;
+    /** In blocks per tick. Sprinting while flying in creative mode is about 1. */
+    private static final double SPEED = 0.75;
+
+    private enum Scene {
+        /** Settles down, not measured. */
+        WARMUP(200),
+        /** Rebuilds all chunks that are in view. */
+        BUILD(120),
+        STAND(200),
+        TURN(240),
+        FLY(360);
+
+        private final int ticks;
+
+        Scene(int ticks) {
+            this.ticks = ticks;
+        }
+    }
+
+    private final String setup = System.getProperty("cornea.benchmark.setup", "");
+    private final String output = System.getProperty("cornea.benchmark.output", "");
+    private final String[] packs = System.getProperty("cornea.benchmark.packs", "off").split(",");
+    /** Without an output file, it only creates the world and all chunks that will be needed. */
+    private final boolean prepareOnly = output.isEmpty();
+
+    private final List<Long> frames = new ArrayList<>();
+    private final List<String> results = new ArrayList<>();
+    private int lastLogEnd = -1;
+
+    private boolean worldRequested;
+    private boolean done;
+    private int joinTicks;
+    private int pack = -1;
+    private Scene scene = Scene.WARMUP;
+    private int tick;
+    private long buildStart;
+    private final List<byte[]> pictures = new ArrayList<>();
+    private final List<Long> pictureTimes = new ArrayList<>();
+
+    @Override
+    public void onInitializeClient() {
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            try {
+                if (!done) {
+                    tick(mc);
+                }
+            } catch (Throwable t) {
+                LOGGER.error("Benchmark failed", t);
+                done = true;
+                mc.stop();
+            }
+        });
+    }
+
+    private void tick(Minecraft mc) throws Exception {
+        if (!worldRequested) {
+            if (mc.screen instanceof TitleScreen && mc.getOverlay() == null && ++joinTicks > 40) {
+                worldRequested = true;
+                joinTicks = 0;
+                setOptions(mc);
+                openWorld(mc);
+            }
+            return;
+        }
+
+        IntegratedServer server = mc.getSingleplayerServer();
+
+        if (mc.level == null || mc.player == null || server == null) {
+            return;
+        }
+
+        if (++joinTicks < 60) {
+            if (joinTicks == 20) {
+                setUpWorld(server);
+            }
+            return;
+        }
+
+        mc.getToasts().clear();
+
+        if (pack < 0) {
+            if (mc.screen != null) {
+                mc.setScreen(null);
+            }
+            nextPack(mc);
+        }
+
+        if (prepareOnly) {
+            prepare(mc);
+        } else {
+            measure(mc);
+        }
+    }
+
+    private void setOptions(Minecraft mc) {
+        mc.options.pauseOnLostFocus = false;
+        mc.options.tutorialStep = TutorialSteps.NONE;
+        mc.options.renderDistance = RENDER_DISTANCE;
+        mc.options.entityDistanceScaling = 1.0F;
+        mc.options.graphicsMode = GraphicsStatus.FANCY;
+        mc.options.ambientOcclusion = AmbientOcclusionStatus.MAX;
+        mc.options.renderClouds = CloudStatus.FANCY;
+        mc.options.particles = ParticleStatus.ALL;
+        mc.options.biomeBlendRadius = 2;
+        mc.options.mipmapLevels = 4;
+        mc.options.gamma = 0.5;
+        mc.options.fov = 70;
+        mc.options.bobView = false;
+        mc.options.hideGui = true;
+        mc.options.enableVsync = false;
+        mc.options.framerateLimit = 260;
+        mc.getWindow().updateVsync(false);
+        mc.getWindow().setFramerateLimit(260);
+    }
+
+    private void openWorld(Minecraft mc) {
+        if (new File(mc.gameDirectory, "saves/" + WORLD).isDirectory()) {
+            mc.loadLevel(WORLD);
+            return;
+        }
+
+        LevelSettings settings = new LevelSettings(WORLD, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, new GameRules(), DataPackConfig.DEFAULT);
+        mc.createLevel(WORLD, settings, RegistryAccess.builtin(), WorldGenSettings.makeDefault().withSeed(false, OptionalLong.of(424242L)));
+    }
+
+    private void setUpWorld(IntegratedServer server) {
+        server.execute(() -> {
+            for (String command : new String[] {"gamerule doDaylightCycle false", "gamerule doWeatherCycle false",
+                    "gamerule doMobSpawning false", "gamerule doFireTick false", "gamerule randomTickSpeed 0", "time set 3500",
+                    "weather clear 1000000", "kill @e[type=!player]"}) {
+                server.getCommands().performCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+            }
+        });
+    }
+
+    private void moveTo(Minecraft mc, double x, float yaw) {
+        mc.player.abilities.flying = true;
+        mc.player.setDeltaMovement(0, 0, 0);
+        mc.player.setPos(x, Y, Z);
+        mc.player.yRot = yaw;
+        mc.player.xRot = 20;
+    }
+
+    private void prepare(Minecraft mc) {
+        // Slowly along the way, so that the server has time to generate everything
+        double x = X + tick * 0.4;
+        moveTo(mc, x, -90);
+
+        if (++tick > 30 * 20 + Scene.FLY.ticks * SPEED / 0.4) {
+            LOGGER.info("The world is ready");
+            done = true;
+            mc.stop();
+        }
+    }
+
+    private void nextPack(Minecraft mc) throws Exception {
+        if (++pack >= packs.length) {
+            finish(mc);
+            return;
+        }
+
+        if (!setup.equals("minecraft") && !prepareOnly) {
+            selectPack(packs[pack]);
+        }
+
+        scene = Scene.WARMUP;
+        tick = 0;
+    }
+
+    /** By reflection, because Cornea might not be there. */
+    private static void selectPack(String pack) throws Exception {
+        Class<?> iris = Class.forName("net.coderbot.iris.Iris");
+        Object config = iris.getMethod("getIrisConfig").invoke(null);
+        boolean enabled = !pack.equals("off");
+        config.getClass().getMethod("setShaderPackName", String.class).invoke(config, enabled ? pack : null);
+        config.getClass().getMethod("setShadersEnabled", boolean.class).invoke(config, enabled);
+        config.getClass().getMethod("save").invoke(config);
+        iris.getMethod("reload").invoke(null);
+
+        if ((boolean) iris.getMethod("isFallback").invoke(null)) {
+            throw new IllegalStateException("Could not load " + pack);
+        }
+    }
+
+    private void measure(Minecraft mc) throws Exception {
+        if (done) {
+            return;
+        }
+
+        collectFrames(mc.getFrameTimer());
+
+        if (tick == 0) {
+            frames.clear();
+            buildStart = System.nanoTime();
+            pictures.clear();
+            pictureTimes.clear();
+
+            if (scene == Scene.BUILD) {
+                mc.levelRenderer.allChanged();
+            }
+        }
+
+        tick++;
+
+        switch (scene) {
+            case TURN:
+                moveTo(mc, X, -90 + tick * 360.0F / Scene.TURN.ticks);
+                break;
+            case FLY:
+                moveTo(mc, X + tick * SPEED, -90);
+                break;
+            default:
+                moveTo(mc, X, -90);
+                break;
+        }
+
+        if (scene == Scene.BUILD) {
+            pictures.add(takePicture(mc));
+            pictureTimes.add(System.nanoTime() - buildStart);
+        }
+
+        if (tick >= scene.ticks) {
+            endScene(mc);
+        }
+    }
+
+    private void endScene(Minecraft mc) throws Exception {
+        if (scene == Scene.BUILD) {
+            addResult(String.format(Locale.ROOT, "\"scene\": \"build\", \"seconds\": %.2f", findBuildTime() / 1e9));
+        } else if (scene != Scene.WARMUP) {
+            addFrameResult();
+        }
+
+        if (scene == Scene.STAND) {
+            try (com.mojang.blaze3d.platform.NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget().width,
+                    mc.getMainRenderTarget().height, mc.getMainRenderTarget())) {
+                image.writeToFile(new File(output.replace(".json", "_" + packs[pack].replace(".zip", "") + ".png")));
+            }
+        }
+
+        tick = 0;
+
+        if (scene == Scene.FLY) {
+            nextPack(mc);
+        } else {
+            scene = Scene.values()[scene.ordinal() + 1];
+        }
+    }
+
+    /**
+     * Every 16th row of the lower half of the screen, where the terrain is. The renderers have different ideas of when they
+     * are done, so look at what the player sees.
+     */
+    private static byte[] takePicture(Minecraft mc) {
+        int width = mc.getMainRenderTarget().width, height = mc.getMainRenderTarget().height;
+        mc.getMainRenderTarget().bindWrite(false);
+        java.nio.ByteBuffer row = org.lwjgl.BufferUtils.createByteBuffer(width * 4);
+        byte[] picture = new byte[(height / 2 + 15) / 16 * width * 4];
+
+        for (int y = 0, i = 0; y < height / 2; y += 16, i++) {
+            row.clear();
+            GL11C.glReadPixels(0, y, width, 1, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, row);
+            row.get(picture, i * width * 4, width * 4);
+        }
+
+        return picture;
+    }
+
+    /** The time of the first picture after which nothing but small things, such as the water animation, changed. */
+    private long findBuildTime() {
+        byte[] finished = pictures.get(pictures.size() - 1);
+        int i = pictures.size() - 1;
+
+        while (i > 0 && !isDifferent(pictures.get(i - 1), finished)) {
+            i--;
+        }
+
+        return pictureTimes.get(i);
+    }
+
+    /** The water animation changes up to 0.6% of the pixels. */
+    private static boolean isDifferent(byte[] a, byte[] b) {
+        return getDifference(a, b) > 0.015;
+    }
+
+    private static double getDifference(byte[] a, byte[] b) {
+        int different = 0;
+
+        for (int i = 0; i < a.length; i += 4) {
+            int difference = 0;
+            for (int channel = 0; channel < 3; channel++) {
+                difference += Math.abs((a[i + channel] & 0xFF) - (b[i + channel] & 0xFF));
+            }
+            if (difference > 60) {
+                different++;
+            }
+        }
+
+        return different / (a.length / 4.0);
+    }
+
+    /** The game keeps the last 240 frames, which is more than fits in a tick. */
+    private void collectFrames(FrameTimer timer) {
+        long[] log = timer.getLog();
+        int end = timer.getLogEnd();
+
+        if (lastLogEnd >= 0) {
+            for (int i = lastLogEnd; i != end; i = (i + 1) % log.length) {
+                frames.add(log[i]);
+            }
+        }
+
+        lastLogEnd = end;
+    }
+
+    private void addFrameResult() {
+        long[] sorted = frames.stream().mapToLong(Long::longValue).sorted().toArray();
+        int slow = Math.max(1, sorted.length / 100);
+        double total = Arrays.stream(sorted).sum() / 1e9;
+        double slowest = Arrays.stream(sorted, sorted.length - slow, sorted.length).average().orElse(0);
+
+        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f",
+                scene.name().toLowerCase(Locale.ROOT), sorted.length, sorted.length / total, 1e9 / slowest,
+                sorted[sorted.length / 2] / 1e6, sorted[sorted.length - 1] / 1e6));
+    }
+
+    private void addResult(String values) {
+        String result = "{\"setup\": \"" + setup + "\", \"pack\": \"" + packs[pack] + "\", " + values + "}";
+        LOGGER.info("RESULT {}", result);
+        results.add(result);
+    }
+
+    private void finish(Minecraft mc) throws Exception {
+        done = true;
+        String info = String.format(Locale.ROOT, "\"renderer\": \"%s\", \"gl\": \"%s\", \"java\": \"%s\", \"framebuffer\": \"%dx%d\", \"renderDistance\": %d",
+                GL11C.glGetString(GL11C.GL_RENDERER), GL11C.glGetString(GL11C.GL_VERSION), System.getProperty("java.version"),
+                mc.getWindow().getWidth(), mc.getWindow().getHeight(), RENDER_DISTANCE);
+        Files.write(new File(output).toPath(), ("{" + info + ", \"results\": [\n" + String.join(",\n", results) + "\n]}\n").getBytes(StandardCharsets.UTF_8));
+        mc.stop();
+    }
+}
