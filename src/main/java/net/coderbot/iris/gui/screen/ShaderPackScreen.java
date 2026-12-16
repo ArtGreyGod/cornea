@@ -500,7 +500,10 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 			discardChanges();
 		}
 
-		this.minecraft.setScreen(parent);
+		// Unless a message about the changes is shown. Afterwards the player is back here.
+		if (this.minecraft.screen == this) {
+			this.minecraft.setScreen(parent);
+		}
 	}
 
 	private void dropChangesAndClose() {
@@ -531,13 +534,20 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		String previousPackName = Iris.getIrisConfig().getShaderPackName().orElse(null);
 		boolean previousShadersEnabled = Iris.getIrisConfig().areShadersEnabled();
 
+		boolean reloaded = false;
+
 		// Only reload if the pack would be different from before, or shaders were toggled, or options were changed, or if we're about to reset options.
 		if (!name.equals(previousPackName) || enabled != previousShadersEnabled || !Iris.getShaderPackOptionQueue().isEmpty() || Iris.shouldResetShaderPackOptionsOnNextReload()) {
 			Iris.getIrisConfig().setShaderPackName(name);
 			IrisApi.getInstance().getConfig().setShadersEnabledAndApply(enabled);
+			reloaded = true;
 		}
 
 		refreshForChangedPack();
+
+		if (reloaded) {
+			Iris.takeLoadProblem().ifPresent(problem -> this.minecraft.setScreen(problem.createScreen(this)));
+		}
 	}
 
 	private void discardChanges() {

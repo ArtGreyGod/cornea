@@ -26,6 +26,7 @@ public class MixinMinecraft_Keybinds {
 		this.profiler.push("iris_keybinds");
 
 		Iris.handleKeybinds((Minecraft) (Object) this);
+		Iris.showLoadProblem((Minecraft) (Object) this);
 
 		this.profiler.pop();
 	}

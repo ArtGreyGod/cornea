@@ -1,12 +1,15 @@
 package net.coderbot.iris;
 
 import com.google.common.base.Throwables;
+import com.google.common.collect.Sets;
 import com.mojang.blaze3d.platform.GlDebug;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.coderbot.iris.compat.sodium.SodiumVersionCheck;
 import net.coderbot.iris.config.IrisConfig;
 import net.coderbot.iris.config.CorneaRuntimeSettings;
 import net.coderbot.iris.gl.GLDebug;
+import net.coderbot.iris.gl.ResourceTracker;
+import net.coderbot.iris.gui.PackLoadProblem;
 import net.coderbot.iris.shaderpack.IrisDefines;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
 import net.coderbot.iris.pipeline.DeferredWorldRenderingPipeline;
@@ -32,6 +35,7 @@ import net.fabricmc.loader.api.Version;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.NotNull;
@@ -47,10 +51,15 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 import java.util.zip.ZipError;
 import java.util.zip.ZipException;
@@ -90,6 +99,16 @@ public class Iris {
 	private static Version IRIS_VERSION;
 	private static UpdateChecker updateChecker;
 	private static boolean fallback;
+
+	/** The settings that each pack last worked with, to go back to if new ones don't. Only the ones that aren't default. */
+	private static final Map<String, Map<String, String>> workingPackOptions = new HashMap<>();
+	private static final int MAX_BROKEN_OPTIONS = 3;
+	/** The settings that the pack was last loaded with, even if that failed. */
+	private static Map<String, String> loadedPackOptions = new HashMap<>();
+	/** Why the current pack couldn't be loaded, or null. */
+	private static Exception loadError;
+	private static PackLoadProblem loadProblem;
+	private static boolean loadProblemShown;
 
     /**
 	 * Called very early on in Minecraft initialization. At this point we *cannot* safely access OpenGL, but we can do
@@ -214,6 +233,7 @@ public class Iris {
 		// See: https://github.com/IrisShaders/Iris/issues/323
 		lastDimension = DimensionId.OVERWORLD;
 		Iris.getPipelineManager().preparePipeline(DimensionId.OVERWORLD);
+		leaveOutBrokenPackOptions();
 	}
 
 	public static void handleKeybinds(Minecraft minecraft) {
@@ -247,6 +267,41 @@ public class Iris {
 		} else if (shaderpackScreenKeybind.consumeClick()) {
 			minecraft.setScreen(new ShaderPackScreen(null));
 		}
+	}
+
+	/**
+	 * Tells the player if the shader pack or its settings couldn't be loaded. In the main menu with a pop-up, and in the
+	 * chat while they are playing.
+	 */
+	public static void showLoadProblem(Minecraft minecraft) {
+		if (loadProblem == null || loadProblemShown) {
+			return;
+		}
+
+		if (minecraft.screen instanceof TitleScreen && minecraft.getOverlay() == null) {
+			loadProblemShown = true;
+			minecraft.setScreen(loadProblem.createScreen(minecraft.screen));
+		} else if (minecraft.screen == null && minecraft.player != null) {
+			loadProblemShown = true;
+			minecraft.player.displayClientMessage(loadProblem.getChatMessage(), false);
+		}
+	}
+
+	/** What went wrong the last time that a shader pack or its settings were applied. */
+	public static Optional<PackLoadProblem> getLoadProblem() {
+		return Optional.ofNullable(loadProblem);
+	}
+
+	/** Like {@link #getLoadProblem()}, but the caller will tell the player about it. */
+	public static Optional<PackLoadProblem> takeLoadProblem() {
+		loadProblemShown = true;
+
+		return getLoadProblem();
+	}
+
+	private static void setLoadProblem(PackLoadProblem problem) {
+		loadProblem = problem;
+		loadProblemShown = false;
 	}
 
 	public static void toggleShaders(Minecraft minecraft, boolean enabled) throws IOException {
@@ -367,6 +422,8 @@ public class Iris {
 			changedConfigs.clear();
 		}
 		resetShaderPackOptions = false;
+		loadedPackOptions = changedConfigs;
+		currentPackName = name;
 
 		try {
 			currentPack = new ShaderPack(shaderPackPath, changedConfigs, IrisDefines.createIrisReplacements(),
@@ -380,7 +437,9 @@ public class Iris {
 			changedConfigsValues.getStringValues().forEach(configsToSave::setProperty);
 
 			tryUpdateConfigPropertiesFile(shaderPackConfigTxt, configsToSave);
+			loadedPackOptions = toMap(configsToSave);
 		} catch (Exception e) {
+			loadError = e;
 			logger.error("Failed to load the shaderpack \"{}\"!", name);
 			logger.error("", e);
 
@@ -388,7 +447,6 @@ public class Iris {
 		}
 
 		fallback = false;
-		currentPackName = name;
 
 		logger.info("Using shaderpack: " + name);
 
@@ -588,17 +646,119 @@ public class Iris {
 		// allows shaderpacks to be changed at runtime
 		irisConfig.initialize();
 
+		reloadPack();
+		leaveOutBrokenPackOptions();
+	}
+
+	private static void reloadPack() {
 		// Destroy all allocated resources
 		destroyEverything();
 
 		// Load the new shaderpack
+		loadError = null;
+		setLoadProblem(null);
 		loadShaderpack();
+
+		if (loadError != null) {
+			setLoadProblem(PackLoadProblem.packFailed(irisConfig.getShaderPackName().orElse(""), loadError));
+		} else if (fallback) {
+			setLoadProblem(PackLoadProblem.packFailed(irisConfig.getShaderPackName().orElse(""),
+					new IOException("the file is missing, damaged or not a shader pack")));
+		}
 
 		// Very important - we need to re-create the pipeline straight away.
 		// https://github.com/IrisShaders/Iris/issues/1330
-		if (Minecraft.getInstance().level != null) {
+		//
+		// In the menu it's not needed yet, but that way the player finds out right away if the pack doesn't work.
+		if (Minecraft.getInstance().level != null || (lastDimension != null && Minecraft.getInstance().getOverlay() == null)) {
 			Iris.getPipelineManager().preparePipeline(Iris.getCurrentDimension());
 		}
+	}
+
+	/**
+	 * Some settings of a pack can break it, for example because they need a feature that the GPU doesn't have. If the pack
+	 * was just loaded and doesn't work, this finds the settings that are to blame, and loads it without them.
+	 */
+	private static void leaveOutBrokenPackOptions() {
+		String name = irisConfig.getShaderPackName().orElse(null);
+
+		if (loadError == null || name == null) {
+			return;
+		}
+
+		Exception error = loadError;
+		Map<String, String> wanted = loadedPackOptions;
+		Map<String, String> working = workingPackOptions.getOrDefault(name, new HashMap<>());
+		List<String> changes = new ArrayList<>(new TreeSet<>(Sets.union(wanted.keySet(), working.keySet())));
+		changes.removeIf(option -> Objects.equals(wanted.get(option), working.get(option)));
+
+		if (changes.isEmpty()) {
+			return;
+		}
+
+		logger.warn("The pack doesn't work with these settings, looking for the ones that break it: " + changes);
+
+		if (!tryPackOptions(name, working, wanted, Collections.emptyList())) {
+			// It's not because of the settings, so keep them.
+			tryPackOptions(name, working, wanted, changes);
+			return;
+		}
+
+		List<String> broken = new ArrayList<>();
+
+		do {
+			if (broken.size() == MAX_BROKEN_OPTIONS) {
+				broken.addAll(changes);
+				changes.clear();
+				continue;
+			}
+
+			// It works with the first `works` changes, and doesn't work with the first `fails` changes.
+			int works = 0;
+			int fails = changes.size();
+
+			while (fails - works > 1) {
+				int middle = (works + fails) / 2;
+
+				if (tryPackOptions(name, working, wanted, changes.subList(0, middle))) {
+					works = middle;
+				} else {
+					error = loadError;
+					fails = middle;
+				}
+			}
+
+			broken.add(changes.remove(fails - 1));
+		} while (!tryPackOptions(name, working, wanted, changes) && !changes.isEmpty());
+
+		logger.warn("Left out the settings that break the pack: " + broken);
+		setLoadProblem(PackLoadProblem.optionsFailed(broken, wanted, error));
+	}
+
+	/** Loads the pack with the {@code working} settings, except that the {@code changes} are as {@code wanted}. */
+	private static boolean tryPackOptions(String packName, Map<String, String> working, Map<String, String> wanted, List<String> changes) {
+		Properties options = new Properties();
+		options.putAll(working);
+
+		for (String option : changes) {
+			if (wanted.containsKey(option)) {
+				options.setProperty(option, wanted.get(option));
+			} else {
+				options.remove(option);
+			}
+		}
+
+		tryUpdateConfigPropertiesFile(getShaderpacksDirectory().resolve(packName + ".txt"), options);
+		reloadPack();
+
+		return loadError == null;
+	}
+
+	private static Map<String, String> toMap(Properties properties) {
+		Map<String, String> map = new HashMap<>();
+		properties.stringPropertyNames().forEach(key -> map.put(key, properties.getProperty(key)));
+
+		return map;
 	}
 
 
@@ -651,10 +811,20 @@ public class Iris {
 
 		ProgramSet programs = currentPack.getProgramSet(dimensionId);
 
+		ResourceTracker.begin();
+
 		try {
-			return new DeferredWorldRenderingPipeline(programs);
+			WorldRenderingPipeline pipeline = new DeferredWorldRenderingPipeline(programs);
+			ResourceTracker.commit();
+			workingPackOptions.put(currentPackName, loadedPackOptions);
+
+			return pipeline;
 		} catch (Exception e) {
 			logger.error("Failed to create shader rendering pipeline, disabling shaders!", e);
+			Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+			ResourceTracker.destroyAll();
+			loadError = e;
+			setLoadProblem(PackLoadProblem.packFailed(currentPackName, e));
 			// TODO: This should be reverted if a dimension change causes shaders to compile again
 			fallback = true;
 

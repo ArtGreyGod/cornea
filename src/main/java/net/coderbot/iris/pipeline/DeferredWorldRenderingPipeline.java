@@ -173,7 +173,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private InputAvailability inputs = new InputAvailability(false, false, false);
 	private SpecialCondition special = null;
 	private ShaderStorageBufferHolder shaderStorageBufferHolder;
-	private static ShaderPack lastPackWithWarning;
+	private static String lastPackWithWarning;
 	private final ShaderPack pack;
 	private final boolean frustumCulling;
 	private final boolean occlusionCulling;
@@ -1402,8 +1402,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			throw new IllegalStateException("Called beginLevelRendering but level rendering appears to still be in progress?");
 		}
 
-		if (!pack.getUnsupportedFeatures().isEmpty() && lastPackWithWarning != pack && Minecraft.getInstance().player != null) {
-			lastPackWithWarning = pack;
+		if (!pack.getUnsupportedFeatures().isEmpty() && !Iris.getCurrentPackName().equals(lastPackWithWarning) && Minecraft.getInstance().player != null) {
+			lastPackWithWarning = Iris.getCurrentPackName();
 			Minecraft.getInstance().player.displayClientMessage(new TranslatableComponent("iris.shaders.unsupportedfeatures",
 				String.join(", ", pack.getUnsupportedFeatures())), false);
 		}

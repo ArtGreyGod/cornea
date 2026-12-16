@@ -24,7 +24,7 @@ public class FeatureMissingErrorScreen extends Screen {
 	protected void init() {
 		super.init();
 		this.wrappedMessage = this.font.split(message, this.width - 50);
-		this.addButton(new Button(this.width / 2 - 100, 140, 200, 20, CommonComponents.GUI_BACK, arg -> this.minecraft.setScreen(parent)));
+		this.addButton(new Button(this.width / 2 - 100, Math.max(140, 125 + 9 * this.wrappedMessage.size()), 200, 20, CommonComponents.GUI_BACK, arg -> this.minecraft.setScreen(parent)));
 	}
 
 	@Override
