@@ -2,6 +2,7 @@ package net.coderbot.iris.gui.element.widget;
 
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.gui.GuiUtil;
+import net.coderbot.iris.gui.PackName;
 import net.coderbot.iris.gui.NavigationController;
 import net.coderbot.iris.gui.element.ShaderPackOptionList;
 import net.coderbot.iris.gui.element.screen.ElementWidgetScreenData;
@@ -15,7 +16,6 @@ import net.coderbot.iris.shaderpack.option.menu.OptionMenuMainElementScreen;
 import net.coderbot.iris.shaderpack.option.menu.OptionMenuProfileElement;
 import net.coderbot.iris.shaderpack.option.menu.OptionMenuStringOptionElement;
 import net.coderbot.iris.shaderpack.option.menu.OptionMenuSubElementScreen;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.TextComponent;
 
 import java.util.HashMap;
@@ -66,7 +66,7 @@ public final class OptionMenuConstructor {
 
 	static {
 		registerScreen(OptionMenuMainElementScreen.class, screen ->
-				new ElementWidgetScreenData(new TextComponent(Iris.getCurrentPackName()).append(Iris.isFallback() ? " (fallback)" : "").withStyle(ChatFormatting.BOLD), false));
+				new ElementWidgetScreenData(new TextComponent(PackName.parse(Iris.getCurrentPackName()).toString()).append(Iris.isFallback() ? " (fallback)" : ""), false));
 
 		registerScreen(OptionMenuSubElementScreen.class, screen ->
 				new ElementWidgetScreenData(GuiUtil.translateOrDefault(new TextComponent(screen.screenId), "screen." + screen.screenId), true));

@@ -17,7 +17,7 @@ import java.io.IOException;
 public class IrisSodiumOptions {
 	public static OptionImpl<Options, Integer> createMaxShadowDistanceSlider(MinecraftOptionsStorage vanillaOpts) {
 		OptionImpl<Options, Integer> maxShadowDistanceSlider = OptionImpl.createBuilder(int.class, vanillaOpts)
-				.setName("Max Shadow Distance")
+				.setName("Shadow Distance")
 				.setTooltip("The shadow render distance controls how far away terrain can potentially be rendered in the shadow pass. Lower distances mean that less terrain will be " +
 						"rendered, improving frame rates. This option cannot be changed on packs which explicitly specify a shadow render distance. The actual shadow render distance is capped by the " +
 						"View Distance setting.")

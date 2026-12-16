@@ -1,6 +1,7 @@
 package net.coderbot.iris.gui.element.widget;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.cornea.pupil.client.gui.theme.Theme;
 import net.coderbot.iris.gui.GuiUtil;
 import net.coderbot.iris.gui.NavigationController;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
@@ -40,12 +41,11 @@ public class LinkElementWidget extends CommentedElementWidget<OptionMenuLinkElem
 
 	@Override
 	public void render(PoseStack poseStack, int x, int y, int width, int height, int mouseX, int mouseY, float tickDelta, boolean hovered) {
-		GuiUtil.bindIrisWidgetsTexture();
 		GuiUtil.drawButton(poseStack, x, y, width, height, hovered, false);
 
 		Font font = Minecraft.getInstance().font;
 
-		int maxLabelWidth = width - 9;
+		int maxLabelWidth = width - 20;
 
 		if (font.width(this.label) > maxLabelWidth) {
 			this.isLabelTrimmed = true;
@@ -55,10 +55,8 @@ public class LinkElementWidget extends CommentedElementWidget<OptionMenuLinkElem
 			this.trimmedLabel = GuiUtil.shortenText(font, this.label, maxLabelWidth);
 		}
 
-		int labelWidth = font.width(this.trimmedLabel);
-
-		font.drawShadow(poseStack, this.trimmedLabel, x + (int)(width * 0.5) - (int)(labelWidth * 0.5) - (int)(0.5 * Math.max(labelWidth - (width - 18), 0)), y + 7, 0xFFFFFF);
-		font.draw(poseStack, ARROW, (x + width) - 9, y + 7, 0xFFFFFF);
+		font.drawShadow(poseStack, this.trimmedLabel, x + 6, y + 7, 0xFFFFFF);
+		font.drawShadow(poseStack, ARROW, (x + width) - 11, y + 7, Theme.SHADERS);
 
 		if (hovered && this.isLabelTrimmed) {
 			// To prevent other elements from being drawn on top of the tooltip

@@ -2,20 +2,20 @@ package net.coderbot.iris.gui.element;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.coderbot.iris.Iris;
+import dev.cornea.pupil.client.gui.theme.AnimatedValue;
+import dev.cornea.pupil.client.gui.theme.Theme;
 import net.coderbot.iris.gui.GuiUtil;
+import net.coderbot.iris.gui.PackName;
 import net.coderbot.iris.gui.screen.ShaderPackScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 
 import java.util.Collection;
-import java.util.function.Function;
 
 public class ShaderPackSelectionList extends IrisObjectSelectionList<ShaderPackSelectionList.BaseEntry> {
 	private static final Component PACK_LIST_LABEL = new TranslatableComponent("pack.iris.list.label").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY);
@@ -25,22 +25,12 @@ public class ShaderPackSelectionList extends IrisObjectSelectionList<ShaderPackS
 	private ShaderPackEntry applied = null;
 
 	public ShaderPackSelectionList(ShaderPackScreen screen, Minecraft client, int width, int height, int top, int bottom, int left, int right) {
-		super(client, width, height, top, bottom, left, right, 20);
+		super(client, width, height, top, bottom, left, right, 24);
 
 		this.screen = screen;
 		this.topButtonRow = new TopButtonRowEntry(this, Iris.getIrisConfig().areShadersEnabled());
 
 		refresh();
-	}
-
-	@Override
-	public int getRowWidth() {
-		return Math.min(308, width - 50);
-	}
-
-	@Override
-	protected int getRowTop(int index) {
-		return super.getRowTop(index) + 2;
 	}
 
 	public void refresh() {
@@ -82,14 +72,17 @@ public class ShaderPackSelectionList extends IrisObjectSelectionList<ShaderPackS
 
 		for (String name : names) {
 			index++;
-			addPackEntry(index, name);
+			PackName displayName = PackName.parse(name);
+			// For example the same pack as a folder and as a ZIP
+			boolean ambiguous = names.stream().filter(other -> PackName.parse(other).toString().equals(displayName.toString())).count() > 1;
+			addPackEntry(index, name, ambiguous ? PackName.of(name) : displayName);
 		}
 
 		this.addLabelEntries(PACK_LIST_LABEL);
 	}
 
-	public void addPackEntry(int index, String name) {
-		ShaderPackEntry entry = new ShaderPackEntry(index, this, name);
+	private void addPackEntry(int index, String name, PackName displayName) {
+		ShaderPackEntry entry = new ShaderPackEntry(index, this, name, displayName);
 
 		Iris.getIrisConfig().getShaderPackName().ifPresent(currentPackName -> {
 			if (name.equals(currentPackName)) {
@@ -136,12 +129,20 @@ public class ShaderPackSelectionList extends IrisObjectSelectionList<ShaderPackS
 	}
 
 	public static class ShaderPackEntry extends BaseEntry {
+		private static final Component SETTINGS_LABEL = new TranslatableComponent("options.iris.packSettings");
+		private static final Component IN_USE_LABEL = new TranslatableComponent("options.iris.packInUse");
+		private static final int ROW_HEIGHT = 22;
+		private static final int SETTINGS_HEIGHT = 16;
+
 		private final String packName;
+		private final PackName displayName;
+		private int settingsX, settingsY, settingsWidth;
 		private final ShaderPackSelectionList list;
 		private final int index;
 
-		public ShaderPackEntry(int index, ShaderPackSelectionList list, String packName) {
+		public ShaderPackEntry(int index, ShaderPackSelectionList list, String packName, PackName displayName) {
 			this.packName = packName;
+			this.displayName = displayName;
 			this.list = list;
 			this.index = index;
 		}
@@ -158,33 +159,55 @@ public class ShaderPackSelectionList extends IrisObjectSelectionList<ShaderPackS
 			return packName;
 		}
 
+		private boolean hasSettingsButton() {
+			return this.isSelected() && list.getTopButtonRow().shadersEnabled;
+		}
+
+		private boolean isOverSettingsButton(double mouseX, double mouseY) {
+			return this.hasSettingsButton() && mouseX >= settingsX && mouseX < settingsX + settingsWidth
+					&& mouseY >= settingsY && mouseY < settingsY + SETTINGS_HEIGHT;
+		}
+
 		@Override
 		public void render(PoseStack poseStack, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
 			Font font = Minecraft.getInstance().font;
-			int color = 0xFFFFFF;
-			String name = packName;
-
 			boolean shadersEnabled = list.getTopButtonRow().shadersEnabled;
+			int right = x + entryWidth;
+			int textY = y + 7;
 
-			if (font.width(new TextComponent(name).withStyle(ChatFormatting.BOLD)) > this.list.getRowWidth() - 3) {
-				name = font.plainSubstrByWidth(name, this.list.getRowWidth() - 8) + "...";
+			Theme.rect(poseStack, x, y, right, y + ROW_HEIGHT, Theme.PANEL);
+
+			if (this.isSelected() && shadersEnabled) {
+				Theme.highlight(poseStack, x, y, right, y + ROW_HEIGHT, Theme.SHADERS, true);
+			} else if (hovered) {
+				Theme.highlight(poseStack, x, y, right, y + ROW_HEIGHT, Theme.SHADERS, false);
 			}
 
-			MutableComponent text = new TextComponent(name);
+			int end = right - 6;
 
-			if (this.isMouseOver(mouseX, mouseY)) {
-				text = text.withStyle(ChatFormatting.BOLD);
+			if (this.hasSettingsButton()) {
+				this.settingsWidth = font.width(SETTINGS_LABEL) + 10;
+				this.settingsX = right - 3 - this.settingsWidth;
+				this.settingsY = y + (ROW_HEIGHT - SETTINGS_HEIGHT) / 2;
+				Theme.drawButton(poseStack, settingsX, settingsY, settingsWidth, SETTINGS_HEIGHT, 0, true, this.isOverSettingsButton(mouseX, mouseY));
+				font.drawShadow(poseStack, SETTINGS_LABEL, settingsX + 5, textY, 0xFFFFFF);
+				end = settingsX - 6;
 			}
 
-			if (shadersEnabled && this.isApplied()) {
-				color = 0xFFF263;
+			if (this.isApplied() && shadersEnabled) {
+				end -= font.width(IN_USE_LABEL);
+				font.drawShadow(poseStack, IN_USE_LABEL, end, textY, 0xFFFFFF);
+				end -= 6;
 			}
 
-			if (!shadersEnabled && !this.isMouseOver(mouseX, mouseY)) {
-				color = 0xA2A2A2;
-			}
+			int textX = x + 9;
+			String name = Theme.trim(displayName.getName(), end - textX);
+			font.drawShadow(poseStack, name, textX, textY, shadersEnabled || hovered ? Theme.TEXT : Theme.TEXT_DIM);
+			textX += font.width(name) + 5;
 
-			font.drawShadow(poseStack, text, (x + entryWidth / 2) - 2 - font.width(text) / 2, y + (entryHeight - 11) / 2, color);
+			if (textX + font.width(displayName.getVersion()) <= end) {
+				font.drawShadow(poseStack, displayName.getVersion(), textX, textY, this.isSelected() && shadersEnabled ? 0xFFE6E6F0 : Theme.TEXT_DIM);
+			}
 		}
 
 		@Override
@@ -192,6 +215,12 @@ public class ShaderPackSelectionList extends IrisObjectSelectionList<ShaderPackS
 			// Only do anything on left-click
 			if (button != 0) {
 				return false;
+			}
+
+			if (this.isOverSettingsButton(mouseX, mouseY)) {
+				GuiUtil.playButtonClickSound();
+				this.list.screen.openPackSettings();
+				return true;
 			}
 
 			boolean didAnything = false;
@@ -225,21 +254,21 @@ public class ShaderPackSelectionList extends IrisObjectSelectionList<ShaderPackS
 		@Override
 		public void render(PoseStack poseStack, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
 			Font font = Minecraft.getInstance().font;
-			font.drawShadow(poseStack, label, (x + entryWidth / 2) - 2 - font.width(label) / 2, y + (entryHeight - 11) / 2, 0xC2C2C2);
+			font.drawShadow(poseStack, label, x + (entryWidth - font.width(label)) / 2, y + 6, 0xC2C2C2);
 		}
 	}
 
+	/** Turns shaders on and off. */
 	public static class TopButtonRowEntry extends BaseEntry {
-		private static final Component REFRESH_SHADER_PACKS_LABEL = new TranslatableComponent("options.iris.refreshShaderPacks").withStyle(style -> style.withColor(TextColor.fromRgb(0x99ceff)));
+		private static final Component REFRESH_SHADER_PACKS_LABEL = new TranslatableComponent("options.iris.refreshShaderPacks");
 		private static final Component NONE_PRESENT_LABEL = new TranslatableComponent("options.iris.shaders.nonePresent").withStyle(ChatFormatting.GRAY);
-		private static final Component SHADERS_DISABLED_LABEL = new TranslatableComponent("options.iris.shaders.disabled");
-		private static final Component SHADERS_ENABLED_LABEL = new TranslatableComponent("options.iris.shaders.enabled");
+		private static final Component SHADERS_LABEL = new TranslatableComponent("options.iris.shaders");
+		private static final int ROW_HEIGHT = 20;
 		private static final int REFRESH_BUTTON_WIDTH = 18;
 
 		private final ShaderPackSelectionList list;
-		private final IrisElementRow buttons = new IrisElementRow();
-		private final EnableShadersButtonElement enableDisableButton;
-		private final IrisElementRow.Element refreshPacksButton;
+		private final AnimatedValue position = new AnimatedValue(Theme.SWITCH_TIME);
+		private int refreshX;
 
 		public boolean allowEnableShadersButton = true;
 		public boolean shadersEnabled;
@@ -247,72 +276,52 @@ public class ShaderPackSelectionList extends IrisObjectSelectionList<ShaderPackS
 		public TopButtonRowEntry(ShaderPackSelectionList list, boolean shadersEnabled) {
 			this.list = list;
 			this.shadersEnabled = shadersEnabled;
-			this.enableDisableButton = new EnableShadersButtonElement(
-					getEnableDisableLabel(),
-					button -> {
-						if (this.allowEnableShadersButton) {
-							setShadersEnabled(!this.shadersEnabled);
-							GuiUtil.playButtonClickSound();
-							return true;
-						}
-
-						return false;
-					});
-			this.refreshPacksButton = new IrisElementRow.IconButtonElement(
-					GuiUtil.Icon.REFRESH,
-					button -> {
-						this.list.refresh();
-
-						GuiUtil.playButtonClickSound();
-						return true;
-					});
-			this.buttons.add(this.enableDisableButton, 0).add(this.refreshPacksButton, REFRESH_BUTTON_WIDTH);
 		}
 
 		public void setShadersEnabled(boolean shadersEnabled) {
 			this.shadersEnabled = shadersEnabled;
-			this.enableDisableButton.text = getEnableDisableLabel();
-			this.list.screen.refreshScreenSwitchButton();
 		}
 
 		@Override
 		public void render(PoseStack poseStack, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
-			this.buttons.setWidth(this.enableDisableButton, (entryWidth - 1) - REFRESH_BUTTON_WIDTH);
-			this.enableDisableButton.centerX = x + (int)(entryWidth * 0.5);
+			Font font = Minecraft.getInstance().font;
+			int right = x + entryWidth - REFRESH_BUTTON_WIDTH - 2;
+			this.refreshX = right + 2;
+			boolean overRefresh = hovered && mouseX >= refreshX;
 
-			this.buttons.render(poseStack, x - 2, y - 3, 18, mouseX, mouseY, tickDelta, hovered);
+			GuiUtil.drawButton(poseStack, x, y, right - x, ROW_HEIGHT, hovered && !overRefresh && allowEnableShadersButton, false);
+			font.drawShadow(poseStack, allowEnableShadersButton ? SHADERS_LABEL : NONE_PRESENT_LABEL, x + 9, y + 6, 0xFFFFFF);
+			Theme.drawSwitch(poseStack, right - 6 - Theme.SWITCH_WIDTH, y + 5,
+					this.position.follow(this.shadersEnabled ? 1 : 0), Theme.SHADERS, allowEnableShadersButton);
 
-			if (this.refreshPacksButton.isHovered()) {
+			GuiUtil.drawButton(poseStack, refreshX, y, REFRESH_BUTTON_WIDTH, ROW_HEIGHT, overRefresh, false);
+			GuiUtil.bindIrisWidgetsTexture();
+			GuiUtil.Icon.REFRESH.draw(poseStack, refreshX + 4, y + 5);
+
+			if (overRefresh) {
 				ShaderPackScreen.TOP_LAYER_RENDER_QUEUE.add(() ->
-						GuiUtil.drawTextPanel(Minecraft.getInstance().font, poseStack, REFRESH_SHADER_PACKS_LABEL,
-								(mouseX - 8) - Minecraft.getInstance().font.width(REFRESH_SHADER_PACKS_LABEL), mouseY - 16));
+						GuiUtil.drawTextPanel(font, poseStack, REFRESH_SHADER_PACKS_LABEL,
+								(mouseX - 8) - font.width(REFRESH_SHADER_PACKS_LABEL), mouseY + 10));
 			}
-		}
-
-		private Component getEnableDisableLabel() {
-			return this.allowEnableShadersButton ? this.shadersEnabled ? SHADERS_ENABLED_LABEL : SHADERS_DISABLED_LABEL : NONE_PRESENT_LABEL;
 		}
 
 		@Override
 		public boolean mouseClicked(double mouseX, double mouseY, int button) {
-			return this.buttons.mouseClicked(mouseX, mouseY, button);
-		}
-
-		// Renders the label at an offset as to not look misaligned with the rest of the menu
-		public static class EnableShadersButtonElement extends IrisElementRow.TextButtonElement {
-			private int centerX;
-
-			public EnableShadersButtonElement(Component text, Function<IrisElementRow.TextButtonElement, Boolean> onClick) {
-				super(text, onClick);
+			if (button != 0) {
+				return false;
 			}
 
-			@Override
-			public void renderLabel(PoseStack poseStack, int x, int y, int width, int height, int mouseX, int mouseY, float tickDelta, boolean hovered) {
-				int textX = this.centerX - (int)(this.font.width(this.text) * 0.5);
-				int textY = y + (int)((height - 8) * 0.5);
-
-				this.font.drawShadow(poseStack, this.text, textX, textY, 0xFFFFFF);
+			if (mouseX >= refreshX) {
+				this.list.refresh();
+			} else if (this.allowEnableShadersButton) {
+				this.setShadersEnabled(!this.shadersEnabled);
+			} else {
+				return false;
 			}
+
+			GuiUtil.playButtonClickSound();
+
+			return true;
 		}
 	}
 }

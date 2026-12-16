@@ -58,7 +58,6 @@ public class MixinSodiumGameOptionPages {
 			builder.add(IrisSodiumOptions.createLimitedVideoSettingsButton(vanillaOpts));
 		}
 
-		// The general page has no space left, and these pages can't scroll.
 		return builder.add(IrisSodiumOptions.createColorSpaceButton(vanillaOpts));
 	}
 }

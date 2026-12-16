@@ -10,7 +10,6 @@ import net.coderbot.iris.shaderpack.option.menu.OptionMenuStringOptionElement;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.TextComponent;
 
 import java.util.List;
@@ -69,7 +68,7 @@ public class StringElementWidget extends BaseOptionElementWidget<OptionMenuStrin
 	protected Component createValueLabel() {
 		return prefix.copy().append(GuiUtil.translateOrDefault(
 				new TextComponent(getValue()),
-				"value." + this.option.getName() + "." + getValue())).append(suffix).withStyle(style -> style.withColor(TextColor.fromRgb(0x6688ff)));
+				"value." + this.option.getName() + "." + getValue())).append(suffix);
 	}
 
 	@Override
