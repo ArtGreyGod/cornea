@@ -216,7 +216,6 @@ public class IrisChunkProgramOverrides {
 					.bindAttribute("mc_midTexCoord", IrisChunkShaderBindingPoints.MID_TEX_COORD)
 					.bindAttribute("mc_Entity", IrisChunkShaderBindingPoints.BLOCK_ID)
 					.bindAttribute("at_midBlock", IrisChunkShaderBindingPoints.MID_BLOCK)
-					.bindAttribute("iris_ModelOffset", ChunkShaderBindingPoints.MODEL_OFFSET)
 					.build((program, name) -> {
 						ProgramUniforms uniforms = pipeline.initUniforms(name);
 						ProgramSamplers samplers;
