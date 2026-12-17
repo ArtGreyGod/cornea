@@ -4,7 +4,9 @@
 package dev.cornea.benchmark.mixin;
 
 import com.mojang.blaze3d.platform.Window;
+import dev.cornea.benchmark.BenchmarkMod;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -22,5 +24,19 @@ public class WindowMixin {
         if (System.getProperty("os.name").contains("Mac")) {
             ci.cancel();
         }
+    }
+
+    @Unique
+    private long benchmark$displayStart;
+
+    /** updateDisplay */
+    @Inject(method = "method_15998", at = @At("HEAD"), remap = false)
+    private void benchmark$startWaiting(CallbackInfo ci) {
+        benchmark$displayStart = System.nanoTime();
+    }
+
+    @Inject(method = "method_15998", at = @At("RETURN"), remap = false)
+    private void benchmark$stopWaiting(CallbackInfo ci) {
+        BenchmarkMod.waitNanos += System.nanoTime() - benchmark$displayStart;
     }
 }
