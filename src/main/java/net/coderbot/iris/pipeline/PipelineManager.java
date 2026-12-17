@@ -1,5 +1,7 @@
 package net.coderbot.iris.pipeline;
 
+import dev.cornea.pupil.client.render.FramePresentation;
+
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
@@ -45,6 +47,9 @@ public class PipelineManager {
 		} else {
 			pipeline = pipelinesPerDimension.get(currentDimension);
 		}
+
+		// With a shader pack, copying the picture to the window makes some frames take twice as long. Measured with BSL.
+		FramePresentation.setCopy(!(pipeline instanceof DeferredWorldRenderingPipeline));
 
 		return pipeline;
 	}
