@@ -88,6 +88,8 @@ public class BenchmarkMod implements ClientModInitializer {
     /** How long the render thread waited for the graphics card. */
     public static long waitNanos;
     private long waitStart, allocatedStart;
+    /** If set, the picture that the player really sees in the window is compared with the one that the game drew. */
+    public static boolean checkWindow;
 
     private boolean worldRequested;
     private boolean done;
@@ -373,6 +375,7 @@ public class BenchmarkMod implements ClientModInitializer {
         }
 
         tick = 0;
+        checkWindow = scene == Scene.STAND;
 
         do {
             if (scene.ordinal() == Scene.values().length - 1) {
@@ -459,6 +462,31 @@ public class BenchmarkMod implements ClientModInitializer {
                 scene.name().toLowerCase(Locale.ROOT), sorted.length, sorted.length / total, 1e9 / slowest,
                 sorted[sorted.length / 2] / 1e6, sorted[sorted.length - 1] / 1e6,
                 (total * 1e3 - (waitNanos - waitStart) / 1e6) / sorted.length, (getAllocatedBytes() - allocatedStart) / 1024 / sorted.length));
+    }
+
+    /** Called just before the window shows a new frame. */
+    public static void checkWindow() {
+        checkWindow = false;
+        com.mojang.blaze3d.pipeline.RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
+        int width = target.width, height = target.height, different = 0, worst = 0;
+        java.nio.ByteBuffer[] pictures = {org.lwjgl.BufferUtils.createByteBuffer(width * height * 4), org.lwjgl.BufferUtils.createByteBuffer(width * height * 4)};
+        org.lwjgl.opengl.GL30C.glBindFramebuffer(org.lwjgl.opengl.GL30C.GL_READ_FRAMEBUFFER, 0);
+        GL11C.glReadPixels(0, 0, width, height, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pictures[0]);
+        org.lwjgl.opengl.GL30C.glBindFramebuffer(org.lwjgl.opengl.GL30C.GL_READ_FRAMEBUFFER, target.frameBufferId);
+        GL11C.glReadPixels(0, 0, width, height, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, pictures[1]);
+        org.lwjgl.opengl.GL30C.glBindFramebuffer(org.lwjgl.opengl.GL30C.GL_READ_FRAMEBUFFER, 0);
+        long sum = 0;
+
+        for (int i = 0; i < width * height * 4; i++) {
+            if (i % 4 != 3) {
+                int difference = Math.abs((pictures[0].get(i) & 0xFF) - (pictures[1].get(i) & 0xFF));
+                different += difference > 0 ? 1 : 0;
+                worst = Math.max(worst, difference);
+                sum += pictures[0].get(i) & 0xFF;
+            }
+        }
+
+        LOGGER.info("WINDOW {}x{}: {} of {} values differ, by {} at most, average brightness {}", width, height, different, width * height * 3, worst, sum / (width * height * 3));
     }
 
     /** By the render thread. */

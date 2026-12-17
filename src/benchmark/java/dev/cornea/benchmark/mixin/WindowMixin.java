@@ -32,6 +32,9 @@ public class WindowMixin {
     /** updateDisplay */
     @Inject(method = "method_15998", at = @At("HEAD"), remap = false)
     private void benchmark$startWaiting(CallbackInfo ci) {
+        if (BenchmarkMod.checkWindow) {
+            BenchmarkMod.checkWindow();
+        }
         benchmark$displayStart = System.nanoTime();
     }
 
