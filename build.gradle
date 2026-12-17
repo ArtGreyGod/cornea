@@ -329,6 +329,7 @@ tasks.register('runBenchmark', net.fabricmc.loom.task.prod.ClientProductionRunTa
     jvmArgs.addAll('-Xms3G', '-Xmx3G',
             "-Dcornea.benchmark.setup=${setup}",
             "-Dcornea.benchmark.output=${providers.gradleProperty('benchmarkOutput').getOrElse('')}",
+            "-Dcornea.benchmark.scenes=${providers.gradleProperty('benchmarkScenes').getOrElse('')}",
             "-Dcornea.benchmark.distance=${providers.gradleProperty('benchmarkDistance').getOrElse('12')}",
             "-Dcornea.benchmark.packs=${setup == 'minecraft' ? 'off' : providers.gradleProperty('benchmarkPacks').getOrElse('off')}",
             "-Dcornea.disablePupil=${setup == 'pupil-off'}")

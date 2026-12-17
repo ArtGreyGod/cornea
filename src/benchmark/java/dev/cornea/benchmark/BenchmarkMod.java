@@ -74,6 +74,8 @@ public class BenchmarkMod implements ClientModInitializer {
     }
 
     private final String setup = System.getProperty("cornea.benchmark.setup", "");
+    /** For example STAND,MOBS. Empty for all. */
+    private final List<String> onlyScenes = Arrays.asList(System.getProperty("cornea.benchmark.scenes", "").split(","));
     private final String output = System.getProperty("cornea.benchmark.output", "");
     private final String[] packs = System.getProperty("cornea.benchmark.packs", "off").split(",");
     /** Without an output file, it only creates the world and all chunks that will be needed. */
@@ -366,11 +368,13 @@ public class BenchmarkMod implements ClientModInitializer {
 
         tick = 0;
 
-        if (scene.ordinal() == Scene.values().length - 1) {
-            nextPack(mc);
-        } else {
+        do {
+            if (scene.ordinal() == Scene.values().length - 1) {
+                nextPack(mc);
+                return;
+            }
             scene = Scene.values()[scene.ordinal() + 1];
-        }
+        } while (!onlyScenes.contains("") && !onlyScenes.contains(scene.name().replace("_WARMUP", "")));
     }
 
     /**
