@@ -94,7 +94,9 @@ public final class M3CaptureMod implements ClientModInitializer {
     private enum Scene {
         MENU, DAY, SUNSET, NIGHT, RAIN, ENTITIES, UNDERWATER, NETHER, END,
         /** Layers of water, stained glass and ice behind each other, across several of Pupil's regions. */
-        TRANSLUCENT
+        TRANSLUCENT,
+        /** Entities with an outline that is visible through walls. */
+        GLOWING
     }
 
     private static final int TRANSLUCENT_Y = 180;
@@ -665,7 +667,7 @@ public final class M3CaptureMod implements ClientModInitializer {
             return;
         }
 
-        float yaw = scene == Scene.END ? 135.0f : scene == Scene.ENTITIES ? 0.0f : 180.0f;
+        float yaw = scene == Scene.END ? 135.0f : scene == Scene.ENTITIES || scene == Scene.GLOWING ? 0.0f : 180.0f;
         float pitch = scene == Scene.SUNSET || scene == Scene.NIGHT ? 0.0f : scene == Scene.TRANSLUCENT ? 20.0f : 8.0f;
 
         if (!stepPrepared) {
@@ -691,6 +693,10 @@ public final class M3CaptureMod implements ClientModInitializer {
                 case ENTITIES:
                     runCommand(mc, "weather clear 6000");
                     // The feature test starts with this scene, and another pack might have ended in the End
+                    teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, yaw, pitch);
+                    break;
+                case GLOWING:
+                    runCommand(mc, "effect give @e[type=!player] glowing 1000 0 true");
                     teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, yaw, pitch);
                     break;
                 case TRANSLUCENT:
@@ -755,6 +761,9 @@ public final class M3CaptureMod implements ClientModInitializer {
 
         if (scene == Scene.MENU) {
             mc.setScreen(null);
+        }
+        if (scene == Scene.GLOWING) {
+            runCommand(mc, "effect clear @e[type=!player] glowing");
         }
 
         nextScene(featureTest);
