@@ -85,6 +85,10 @@ public class BenchmarkMod implements ClientModInitializer {
     private final List<String> results = new ArrayList<>();
     private int lastLogEnd = -1;
 
+    /** How long the render thread waited for the graphics card. */
+    public static long waitNanos;
+    private long waitStart, allocatedStart;
+
     private boolean worldRequested;
     private boolean done;
     private int joinTicks;
@@ -303,6 +307,8 @@ public class BenchmarkMod implements ClientModInitializer {
 
         if (tick == 0) {
             frames.clear();
+            waitStart = waitNanos;
+            allocatedStart = getAllocatedBytes();
             buildStart = System.nanoTime();
             pictures.clear();
             pictureTimes.clear();
@@ -449,9 +455,16 @@ public class BenchmarkMod implements ClientModInitializer {
         double total = Arrays.stream(sorted).sum() / 1e9;
         double slowest = Arrays.stream(sorted, sorted.length - slow, sorted.length).average().orElse(0);
 
-        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f",
+        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f, \"cpuMs\": %.3f, \"allocatedKb\": %d",
                 scene.name().toLowerCase(Locale.ROOT), sorted.length, sorted.length / total, 1e9 / slowest,
-                sorted[sorted.length / 2] / 1e6, sorted[sorted.length - 1] / 1e6));
+                sorted[sorted.length / 2] / 1e6, sorted[sorted.length - 1] / 1e6,
+                (total * 1e3 - (waitNanos - waitStart) / 1e6) / sorted.length, (getAllocatedBytes() - allocatedStart) / 1024 / sorted.length));
+    }
+
+    /** By the render thread. */
+    private static long getAllocatedBytes() {
+        return ((com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean())
+                .getThreadAllocatedBytes(Thread.currentThread().getId());
     }
 
     private void addResult(String values) {
