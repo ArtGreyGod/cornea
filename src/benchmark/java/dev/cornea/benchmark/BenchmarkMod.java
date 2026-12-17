@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.FrameTimer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.DataPackConfig;
@@ -55,7 +56,15 @@ public class BenchmarkMod implements ClientModInitializer {
         BUILD(120),
         STAND(200),
         TURN(240),
-        FLY(360);
+        FLY(360),
+        /** Moves to a platform in the sky and waits until everything is there. */
+        MOBS_WARMUP(140),
+        MOBS(200),
+        BLOCKS_WARMUP(140),
+        /** Chests, signs, banners, item frames and the like. */
+        BLOCKS(200),
+        PARTICLES_WARMUP(140),
+        PARTICLES(200);
 
         private final int ticks;
 
@@ -170,6 +179,56 @@ public class BenchmarkMod implements ClientModInitializer {
         mc.createLevel(WORLD, settings, RegistryAccess.builtin(), WorldGenSettings.makeDefault().withSeed(false, OptionalLong.of(424242L)));
     }
 
+    private static void run(IntegratedServer server, List<String> commands) {
+        server.execute(() -> commands.forEach(command ->
+                server.getCommands().performCommand(server.createCommandSourceStack().withSuppressedOutput(), command)));
+    }
+
+    /** Everything is in front of the player, who looks south from the middle of the north side. */
+    private static List<String> buildPlatform(Scene scene) {
+        List<String> commands = new ArrayList<>();
+        commands.add("kill @e[type=!player]");
+        commands.add("fill -24 199 -400 24 199 -360 smooth_stone");
+        commands.add("fill -24 200 -400 24 206 -360 air");
+
+        String[] mobs = {"cow", "sheep", "pig", "chicken", "husk", "witch", "creeper", "villager", "horse", "armor_stand"};
+        String[] blocks = {"chest[facing=north]", "ender_chest[facing=north]", "oak_sign[rotation=8]{Text1:'\"Pupil\"',Text2:'\"Benchmark\"'}",
+                "white_banner[rotation=8]{Patterns:[{Pattern:\"cre\",Color:1},{Pattern:\"bo\",Color:4}]}", "red_shulker_box", "skeleton_skull[rotation=8]",
+                "enchanting_table", "white_bed[facing=north]", "bell", "conduit[waterlogged=false]"};
+
+        for (int row = 0; row < 12; row++) {
+            for (int column = 0; column < 20; column++) {
+                int x = (column - 10) * 2, z = -390 + row * 2, index = row * 20 + column;
+                switch (scene) {
+                    case MOBS_WARMUP:
+                        String mob = mobs[index % mobs.length];
+                        String armor = mob.equals("husk") || mob.equals("armor_stand")
+                                ? ",ArmorItems:[{id:iron_boots,Count:1b},{id:iron_leggings,Count:1b},{id:diamond_chestplate,Count:1b,tag:{Enchantments:[{id:protection,lvl:1}]}},{id:golden_helmet,Count:1b}]" : "";
+                        commands.add("summon " + mob + " " + (x + 0.5) + " 200 " + z + " {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]" + armor + "}");
+                        break;
+                    case BLOCKS_WARMUP:
+                        commands.add("setblock " + x + " 200 " + z + " " + blocks[index % blocks.length]);
+                        if (row == 11) {
+                            commands.add("fill " + x + " 200 -365 " + (x + 1) + " 205 -365 stone");
+                            for (int y = 0; y < 5; y++) {
+                                commands.add("summon item_frame " + x + " " + (200 + y) + " -366 {Facing:2b,Item:{id:" + (y % 2 == 0 ? "diamond_sword" : "oak_log") + ",Count:1b}}");
+                            }
+                        }
+                        break;
+                    case PARTICLES_WARMUP:
+                        if (index % 2 == 0) {
+                            commands.add("setblock " + x + " 200 " + z + " " + (index % 4 == 0 ? "campfire" : "torch"));
+                        }
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+
+        return commands;
+    }
+
     private void setUpWorld(IntegratedServer server) {
         server.execute(() -> {
             for (String command : new String[] {"gamerule doDaylightCycle false", "gamerule doWeatherCycle false",
@@ -181,9 +240,13 @@ public class BenchmarkMod implements ClientModInitializer {
     }
 
     private void moveTo(Minecraft mc, double x, float yaw) {
+        moveTo(mc, x, Y, Z, yaw);
+    }
+
+    private void moveTo(Minecraft mc, double x, double y, double z, float yaw) {
         mc.player.abilities.flying = true;
         mc.player.setDeltaMovement(0, 0, 0);
-        mc.player.setPos(x, Y, Z);
+        mc.player.setPos(x, y, z);
         mc.player.yRot = yaw;
         mc.player.xRot = 20;
     }
@@ -256,8 +319,24 @@ public class BenchmarkMod implements ClientModInitializer {
             case FLY:
                 moveTo(mc, X + tick * SPEED, -90);
                 break;
-            default:
+            case WARMUP:
+            case BUILD:
+            case STAND:
                 moveTo(mc, X, -90);
+                break;
+            default:
+                moveTo(mc, 0.5, 203, -396, 0);
+
+                // The chunks have to be loaded for this.
+                if (scene.name().endsWith("_WARMUP") && tick == 60) {
+                    run(mc.getSingleplayerServer(), buildPlatform(scene));
+                }
+
+                if (scene == Scene.PARTICLES) {
+                    for (int i = 0; i < 40; i++) {
+                        mc.level.addParticle(i % 2 == 0 ? ParticleTypes.CLOUD : ParticleTypes.FLAME, (i % 20) - 9.5, 201 + i % 4, -388 + i % 13, 0, 0.02, 0);
+                    }
+                }
                 break;
         }
 
@@ -274,20 +353,20 @@ public class BenchmarkMod implements ClientModInitializer {
     private void endScene(Minecraft mc) throws Exception {
         if (scene == Scene.BUILD) {
             addResult(String.format(Locale.ROOT, "\"scene\": \"build\", \"seconds\": %.2f", findBuildTime() / 1e9));
-        } else if (scene != Scene.WARMUP) {
+        } else if (!scene.name().endsWith("WARMUP")) {
             addFrameResult();
         }
 
-        if (scene == Scene.STAND) {
+        if (scene == Scene.STAND || scene.ordinal() > Scene.FLY.ordinal() && !scene.name().endsWith("WARMUP")) {
             try (com.mojang.blaze3d.platform.NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget().width,
                     mc.getMainRenderTarget().height, mc.getMainRenderTarget())) {
-                image.writeToFile(new File(output.replace(".json", "_" + packs[pack].replace(".zip", "") + ".png")));
+                image.writeToFile(new File(output.replace(".json", "_" + packs[pack].replace(".zip", "") + "_" + scene.name().toLowerCase(Locale.ROOT) + ".png")));
             }
         }
 
         tick = 0;
 
-        if (scene == Scene.FLY) {
+        if (scene.ordinal() == Scene.values().length - 1) {
             nextPack(mc);
         } else {
             scene = Scene.values()[scene.ordinal() + 1];

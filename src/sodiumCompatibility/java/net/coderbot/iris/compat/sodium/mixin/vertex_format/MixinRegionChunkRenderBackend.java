@@ -2,8 +2,8 @@ package net.coderbot.iris.compat.sodium.mixin.vertex_format;
 
 import dev.cornea.pupil.client.gl.attribute.GlVertexAttributeBinding;
 import dev.cornea.pupil.client.model.vertex.type.ChunkVertexType;
-import dev.cornea.pupil.client.render.chunk.backends.multidraw.MultidrawChunkRenderBackend;
-import dev.cornea.pupil.client.render.chunk.backends.multidraw.MultidrawGraphicsState;
+import dev.cornea.pupil.client.render.chunk.region.RegionChunkRenderBackend;
+import dev.cornea.pupil.client.render.chunk.region.RegionGraphicsState;
 import dev.cornea.pupil.client.render.chunk.shader.ChunkRenderShaderBackend;
 import net.coderbot.iris.block_rendering.BlockRenderingSettings;
 import net.coderbot.iris.compat.sodium.impl.IrisChunkShaderBindingPoints;
@@ -13,19 +13,18 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-@Mixin(MultidrawChunkRenderBackend.class)
-public abstract class MixinMultidrawChunkRenderBackend extends ChunkRenderShaderBackend<MultidrawGraphicsState> {
-	public MixinMultidrawChunkRenderBackend(ChunkVertexType vertexType) {
+@Mixin(RegionChunkRenderBackend.class)
+public abstract class MixinRegionChunkRenderBackend extends ChunkRenderShaderBackend<RegionGraphicsState> {
+	public MixinRegionChunkRenderBackend(ChunkVertexType vertexType) {
 		// make compiler happy
 		super(vertexType);
 	}
 
-	@ModifyArg(method = "createRegionTessellation", remap = false,
+	@ModifyArg(method = "createTessellation", remap = false,
 			at = @At(value = "INVOKE",
 					target = "dev/cornea/pupil/client/gl/tessellation/TessellationBinding.<init>(" +
 								"Ldev/cornea/pupil/client/gl/buffer/GlBuffer;" +
 								"[Ldev/cornea/pupil/client/gl/attribute/GlVertexAttributeBinding;" +
-								"Z" +
 							")V",
 					remap = false,
 					ordinal = 0))

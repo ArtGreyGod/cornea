@@ -19,6 +19,7 @@ public class ExternallyManagedUniforms {
 
 		uniformHolder.externallyManagedUniform("u_ModelScale", UniformType.VEC3);
 		uniformHolder.externallyManagedUniform("u_TextureScale", UniformType.VEC2);
+		uniformHolder.externallyManagedUniform("u_RegionOffset", UniformType.VEC3);
 	}
 
 	public static void addExternallyManagedUniforms117(UniformHolder uniformHolder) {
@@ -31,7 +32,7 @@ public class ExternallyManagedUniforms {
 		addMat4(uniformHolder, "iris_ProjectionMatrix");
 		addFloat(uniformHolder, "u_TextureScale");
 		addFloat(uniformHolder, "u_ModelScale");
-		addFloat(uniformHolder, "iris_ModelOffset");
+		uniformHolder.externallyManagedUniform("u_RegionOffset", UniformType.VEC3);
 		uniformHolder.externallyManagedUniform("iris_CameraTranslation", UniformType.VEC3);
 
 		// Vanilla

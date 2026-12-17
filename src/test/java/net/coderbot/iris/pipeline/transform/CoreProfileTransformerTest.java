@@ -232,7 +232,8 @@ public class CoreProfileTransformerTest {
 				"#version 120\nvarying vec4 color;\nvoid main() { gl_Position = ftransform(); color = gl_Color; }",
 				null, null, null, FRAGMENT, NO_TEXTURES);
 		String vertex = normalize(result.get(PatchShaderType.VERTEX));
-		assertContains(vertex, "in vec3 iris_Pos;");
+		assertContains(vertex, "in vec4 iris_Pos;");
+		assertContains(vertex, "iris_getSectionOffset(int(iris_Pos.w))");
 		assertContains(vertex, "in vec4 iris_Color;");
 		assertLacks(vertex, "iris_ffVertex");
 		assertContains(normalize(result.get(PatchShaderType.FRAGMENT)), "iris_ffAlphaTestRef");

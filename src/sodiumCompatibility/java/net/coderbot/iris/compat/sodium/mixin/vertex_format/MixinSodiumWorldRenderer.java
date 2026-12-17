@@ -17,7 +17,6 @@ public class MixinSodiumWorldRenderer {
 			at = @At(value = "INVOKE", remap = false,
 					target = "dev/cornea/pupil/client/render/SodiumWorldRenderer.createChunkRenderBackend(" +
 								"Ldev/cornea/pupil/client/gl/device/RenderDevice;" +
-								"Ldev/cornea/pupil/client/gui/SodiumGameOptions;" +
 								"Ldev/cornea/pupil/client/model/vertex/type/ChunkVertexType;" +
 							")Ldev/cornea/pupil/client/render/chunk/ChunkRenderBackend;"))
 	private ChunkVertexType iris$overrideVertexType(ChunkVertexType vertexType) {

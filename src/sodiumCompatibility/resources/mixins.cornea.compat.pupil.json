@@ -34,10 +34,9 @@
     "vertex_format.ChunkMeshAttributeAccessor",
     "vertex_format.GlVertexAttributeFormatAccessor",
     "vertex_format.MixinChunkMeshAttribute",
-    "vertex_format.MixinChunkOneshotGraphicsState",
     "vertex_format.MixinGlVertexFormatBuilder",
     "vertex_format.MixinModelVertexUtil",
-    "vertex_format.MixinMultidrawChunkRenderBackend",
+    "vertex_format.MixinRegionChunkRenderBackend",
     "vertex_format.MixinSodiumWorldRenderer"
   ]
 }

@@ -52,21 +52,24 @@ class SodiumTerrainTransformer {
 			Root root,
 			Parameters parameters) {
 		tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
-				"attribute vec3 iris_Pos;",
+				// The fourth is the index of the chunk section in its region
+				"attribute vec4 iris_Pos;",
 				"attribute vec4 iris_Color;",
 				"attribute vec2 iris_TexCoord;",
 				"attribute vec2 iris_LightCoord;",
 				"attribute vec3 iris_Normal;", // some are shared
 				"uniform vec3 u_ModelScale;",
 				"uniform vec2 u_TextureScale;",
-				"attribute vec4 iris_ModelOffset;",
+				"uniform vec3 u_RegionOffset;",
+				// SYNC: RenderRegion.getSectionIndex in Pupil
+				"vec3 iris_getSectionOffset(int index) { return vec3(index & 7, index >> 6, (index >> 3) & 7) * 16.0; }",
 				"vec4 iris_LightTexCoord = vec4(iris_LightCoord, 0, 1);",
 				"vec4 ftransform() { return gl_ModelViewProjectionMatrix * gl_Vertex; }");
 
 		transformShared(t, tree, root, parameters);
 
 		root.replaceReferenceExpressions(t, "gl_Vertex",
-				"vec4((iris_Pos * u_ModelScale) + iris_ModelOffset.xyz, 1.0)");
+				"vec4((iris_Pos.xyz * u_ModelScale) + iris_getSectionOffset(int(iris_Pos.w)) + u_RegionOffset, 1.0)");
 		root.replaceReferenceExpressions(t, "gl_MultiTexCoord0",
 				"vec4(iris_TexCoord * u_TextureScale, 0.0, 1.0)");
 		root.replaceReferenceExpressions(t, "gl_MultiTexCoord1",
