@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlUtil;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.cornea.glcore.gl.GlCoreContext;
+import dev.cornea.pupil.client.SodiumClientMod;
 import dev.cornea.pupil.client.gui.options.control.ControlElement;
 import dev.cornea.pupil.client.util.Dim2i;
 import dev.cornea.pupil.client.gui.SodiumOptionsGUI;
@@ -53,8 +54,11 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -67,6 +71,7 @@ import java.util.OptionalLong;
 import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -78,14 +83,24 @@ public final class M3CaptureMod implements ClientModInitializer {
     private static final String WORLD_FOLDER_NAME = "cornea_m3_world";
     private static final long WORLD_SEED = 424242L;
     private static final String GUIDE = System.getProperty("cornea.m3Guide");
+    /** The world of an earlier run. A new one has its trees in other places each time, so pictures can't be compared. */
+    private static final String SAVED_WORLD = System.getProperty("cornea.m3World");
+    private static final String STATIONS_FILE = "cornea-stations.txt";
 
     private enum Phase {
         WAIT_TITLE_SCREEN, CREATE_WORLD, WAIT_WORLD_JOIN, BUILD_STATIONS, WAIT_BUILD_SETTLE, SETTINGS, SELECT_PACK, SCENES, SWEEP, APPLY, FINISH, DONE
     }
 
     private enum Scene {
-        MENU, DAY, SUNSET, NIGHT, RAIN, ENTITIES, UNDERWATER, NETHER, END
+        MENU, DAY, SUNSET, NIGHT, RAIN, ENTITIES, UNDERWATER, NETHER, END,
+        /** Layers of water, stained glass and ice behind each other, across several of Pupil's regions. */
+        TRANSLUCENT
     }
+
+    private static final int TRANSLUCENT_Y = 180;
+    /** Only these, for example END,TRANSLUCENT. With several times the same pack, this finds problems that come and go. */
+    private static final List<String> ONLY_SCENES = System.getProperty("cornea.m3Scenes", "").isEmpty()
+            ? Collections.emptyList() : Arrays.asList(System.getProperty("cornea.m3Scenes").split(","));
 
     /** Each entry is a zip name in the shaderpacks folder, or "off". */
     private String[] packs;
@@ -107,6 +122,7 @@ public final class M3CaptureMod implements ClientModInitializer {
     private Phase phase = Phase.WAIT_TITLE_SCREEN;
     private int waitTicks = 0;
     private boolean stepPrepared = false;
+    private boolean lateCapture;
     private boolean initializedOptions = false;
     private final List<String> capturedScenes = new ArrayList<>();
 
@@ -146,6 +162,7 @@ public final class M3CaptureMod implements ClientModInitializer {
                 mc.options.renderDistance = 8;
                 mc.options.hideGui = false;
                 mc.options.renderDebug = false;
+                SodiumClientMod.options().advanced.useChunkMultidraw = !Boolean.getBoolean("cornea.m3DisableMultidraw");
                 initializedOptions = true;
             }
             mc.options.tutorialStep = TutorialSteps.NONE;
@@ -187,6 +204,12 @@ public final class M3CaptureMod implements ClientModInitializer {
             case CREATE_WORLD: {
                 File worldDir = new File(new File(mc.gameDirectory, "saves"), WORLD_FOLDER_NAME);
                 deleteRecursive(worldDir);
+                if (SAVED_WORLD != null) {
+                    copyRecursive(new File(SAVED_WORLD), worldDir);
+                    mc.loadLevel(WORLD_FOLDER_NAME);
+                    transition(Phase.WAIT_WORLD_JOIN);
+                    break;
+                }
                 LevelSettings settings = new LevelSettings(
                         "Cornea M3 Verification",
                         GameType.CREATIVE,
@@ -220,7 +243,14 @@ public final class M3CaptureMod implements ClientModInitializer {
                     stepPrepared = true;
                     if (GUIDE == null) {
                         IntegratedServer server = mc.getSingleplayerServer();
-                        server.execute(() -> prepareWorldStations(server));
+                        server.execute(() -> {
+                            if (SAVED_WORLD == null) {
+                                prepareWorldStations(server);
+                                saveStations(mc);
+                            } else {
+                                loadStations(mc);
+                            }
+                        });
                     } else {
                         typeCommandsFromGuide(mc);
                     }
@@ -630,8 +660,13 @@ public final class M3CaptureMod implements ClientModInitializer {
     }
 
     private void tickScene(Minecraft mc, Scene scene) throws IOException {
+        if (!ONLY_SCENES.isEmpty() && !ONLY_SCENES.contains(scene.name())) {
+            nextScene(false);
+            return;
+        }
+
         float yaw = scene == Scene.END ? 135.0f : scene == Scene.ENTITIES ? 0.0f : 180.0f;
-        float pitch = scene == Scene.SUNSET || scene == Scene.NIGHT ? 0.0f : 8.0f;
+        float pitch = scene == Scene.SUNSET || scene == Scene.NIGHT ? 0.0f : scene == Scene.TRANSLUCENT ? 20.0f : 8.0f;
 
         if (!stepPrepared) {
             stepPrepared = true;
@@ -655,6 +690,11 @@ public final class M3CaptureMod implements ClientModInitializer {
                     break;
                 case ENTITIES:
                     runCommand(mc, "weather clear 6000");
+                    // The feature test starts with this scene, and another pack might have ended in the End
+                    teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, yaw, pitch);
+                    break;
+                case TRANSLUCENT:
+                    teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, TRANSLUCENT_Y + 6, baseZ - 70.5, yaw, pitch);
                     break;
                 case UNDERWATER:
                     teleportPlayer(mc, Level.OVERWORLD, baseX + 24.5, baseY - 3.2, baseZ + 3.5, yaw, pitch);
@@ -681,14 +721,24 @@ public final class M3CaptureMod implements ClientModInitializer {
 
         // Rain needs time to fade in and out, dimension changes rebuild the whole pipeline.
         int minTicks = scene == Scene.RAIN || scene == Scene.ENTITIES || scene.ordinal() >= Scene.UNDERWATER.ordinal() ? 120 : 60;
-        if (!waitUntilChunksReady(mc, minTicks, 200)) {
+        if (!lateCapture && !waitUntilChunksReady(mc, minTicks, 200) || lateCapture && ++waitTicks < 100) {
             return;
         }
 
         String pack = packs[packIndex].replace(".zip", "");
-        String fileName = String.format(Locale.ROOT, "%s_%d_%s.png", pack, sceneIndex + 1, scene.name().toLowerCase(Locale.ROOT));
+        String fileName = String.format(Locale.ROOT, "%s_%d_%s%s.png", pack, sceneIndex + 1, scene.name().toLowerCase(Locale.ROOT),
+                ONLY_SCENES.isEmpty() ? "" : "_" + packIndex + (lateCapture ? "_late" : ""));
         capture(mc, fileName);
         boolean featureTest = pack.equals(FEATURE_TEST_PACK);
+        LOGGER.info("CHUNKS {}: {} received, {}, after {} ticks", fileName, mc.level.getChunkSource().getLoadedChunksCount(),
+                mc.levelRenderer.getChunkStatistics(), waitTicks);
+
+        if (!ONLY_SCENES.isEmpty() && !lateCapture) {
+            lateCapture = true;
+            waitTicks = 0;
+            return;
+        }
+        lateCapture = false;
 
         if (featureTest) {
             checkFeatureTiles(mc, new File(outputDir, fileName));
@@ -707,7 +757,11 @@ public final class M3CaptureMod implements ClientModInitializer {
             mc.setScreen(null);
         }
 
-        if (++sceneIndex < Scene.values().length && !featureTest) {
+        nextScene(featureTest);
+    }
+
+    private void nextScene(boolean lastOfPack) {
+        if (++sceneIndex < Scene.values().length && !lastOfPack) {
             transition(Phase.SCENES);
         } else if (++packIndex < packs.length) {
             transition(Phase.SELECT_PACK);
@@ -791,6 +845,16 @@ public final class M3CaptureMod implements ClientModInitializer {
         }
         overworld.setBlockAndUpdate(new BlockPos(ux, baseY - 6, baseZ - 2), Blocks.SEAGRASS.defaultBlockState());
         overworld.setBlockAndUpdate(new BlockPos(ux + 1, baseY - 6, baseZ - 3), Blocks.SEAGRASS.defaultBlockState());
+
+        BlockState[] layers = {Blocks.WATER.defaultBlockState(), Blocks.RED_STAINED_GLASS.defaultBlockState(), Blocks.ICE.defaultBlockState(),
+                Blocks.LIME_STAINED_GLASS.defaultBlockState(), Blocks.SLIME_BLOCK.defaultBlockState(), Blocks.BLUE_STAINED_GLASS.defaultBlockState()};
+        // Regions are 128 blocks wide, so one border is in the middle of the picture at the latest after 64
+        for (int i = 0; i < 12; i++) {
+            int z = baseZ - 80 - i * 9, x = baseX - 44 + i * 5;
+            fillSolid(overworld, x, TRANSLUCENT_Y - 1, z - 2, x + 34, TRANSLUCENT_Y - 1, z + 2, (i % 2 == 0 ? Blocks.WHITE_CONCRETE : Blocks.BLACK_CONCRETE).defaultBlockState());
+            fillSolid(overworld, x, TRANSLUCENT_Y, z, x + 34, TRANSLUCENT_Y + 3 + i, z, layers[i % layers.length]);
+        }
+        fillSolid(overworld, baseX - 3, TRANSLUCENT_Y + 3, baseZ - 74, baseX + 3, TRANSLUCENT_Y + 3, baseZ - 68, Blocks.SMOOTH_STONE.defaultBlockState());
 
         // Entities behind the player, on the same pad
         fillSolid(overworld, baseX - 5, baseY - 1, baseZ + 2, baseX + 5, baseY, baseZ + 10, Blocks.SMOOTH_STONE.defaultBlockState());
@@ -1026,6 +1090,41 @@ public final class M3CaptureMod implements ClientModInitializer {
                 .replace("\"", "\\\"")
                 .replace("\n", "\\n")
                 .replace("\r", "\\r");
+    }
+
+    private void saveStations(Minecraft mc) {
+        try {
+            Files.write(stationsFile(mc).toPath(), String.format(Locale.ROOT, "%d %d %d %d %d %d", baseX, baseY, baseZ, netherX, netherY, netherZ)
+                    .getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void loadStations(Minecraft mc) {
+        try {
+            String[] parts = new String(Files.readAllBytes(stationsFile(mc).toPath()), StandardCharsets.UTF_8).split(" ");
+            baseX = Integer.parseInt(parts[0]);
+            baseY = Integer.parseInt(parts[1]);
+            baseZ = Integer.parseInt(parts[2]);
+            netherX = Integer.parseInt(parts[3]);
+            netherY = Integer.parseInt(parts[4]);
+            netherZ = Integer.parseInt(parts[5]);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static File stationsFile(Minecraft mc) {
+        return new File(mc.gameDirectory, "saves/" + WORLD_FOLDER_NAME + "/" + STATIONS_FILE);
+    }
+
+    private static void copyRecursive(File from, File to) throws IOException {
+        try (Stream<Path> files = Files.walk(from.toPath())) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                Files.copy(file, to.toPath().resolve(from.toPath().relativize(file)), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
     }
 
     private static void deleteRecursive(File file) {
