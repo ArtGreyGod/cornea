@@ -1,5 +1,6 @@
 package net.coderbot.iris.mixin;
 
+import dev.cornea.pupil.client.SpeedrunF3;
 import net.coderbot.iris.Iris;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -23,11 +24,12 @@ public class MixinMinecraft_Keybinds {
 
 	@Inject(method = "tick()V", at = @At("RETURN"))
 	private void iris$onTick(CallbackInfo ci) {
-		this.profiler.push("iris_keybinds");
+		ProfilerFiller profiler = SpeedrunF3.hideFromPieChart(this.profiler);
+		profiler.push("iris_keybinds");
 
 		Iris.handleKeybinds((Minecraft) (Object) this);
 		Iris.showLoadProblem((Minecraft) (Object) this);
 
-		this.profiler.pop();
+		profiler.pop();
 	}
 }

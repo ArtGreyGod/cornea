@@ -45,6 +45,8 @@ public class BenchmarkMod implements ClientModInitializer {
     private static final String WORLD = "benchmark";
     private static final int RENDER_DISTANCE = Integer.getInteger("cornea.benchmark.distance", 12);
 
+    private static final String F3 = System.getProperty("cornea.benchmark.f3", "");
+
     private static final double X = 0.5, Y = 112, Z = 0.5;
     /** In blocks per tick. Sprinting while flying in creative mode is about 1. */
     private static final double SPEED = 0.75;
@@ -122,6 +124,7 @@ public class BenchmarkMod implements ClientModInitializer {
                 worldRequested = true;
                 joinTicks = 0;
                 setOptions(mc);
+                setSpeedrunF3();
                 openWorld(mc);
             }
             return;
@@ -142,6 +145,13 @@ public class BenchmarkMod implements ClientModInitializer {
 
         mc.getToasts().clear();
 
+        // -Dcornea.benchmark.f3=numbers or pie
+        if (!F3.isEmpty()) {
+            mc.options.hideGui = false;
+            mc.options.renderDebug = true;
+            mc.options.renderDebugCharts = F3.equals("pie");
+        }
+
         if (pack < 0) {
             if (mc.screen != null) {
                 mc.setScreen(null);
@@ -153,6 +163,15 @@ public class BenchmarkMod implements ClientModInitializer {
             prepare(mc);
         } else {
             measure(mc);
+        }
+    }
+
+    /** By reflection, because Pupil might not be there, or older. */
+    private static void setSpeedrunF3() throws Exception {
+        if (Boolean.getBoolean("cornea.benchmark.speedrunF3")) {
+            Object options = Class.forName("dev.cornea.pupil.client.SodiumClientMod").getMethod("options").invoke(null);
+            Object advanced = options.getClass().getField("advanced").get(options);
+            advanced.getClass().getField("speedrunF3").setBoolean(advanced, true);
         }
     }
 

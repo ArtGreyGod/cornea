@@ -1,5 +1,6 @@
 package net.coderbot.iris.mixin.fantastic;
 
+import dev.cornea.pupil.client.SpeedrunF3;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
 import net.coderbot.iris.Iris;
@@ -44,7 +45,9 @@ public class MixinLevelRenderer {
 
 	@Inject(method = "renderLevel", at = @At(value = "CONSTANT", args = "stringValue=entities"))
 	private void iris$renderOpaqueParticles(PoseStack poseStack, float f, long l, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f matrix4f, CallbackInfo ci) {
-		minecraft.getProfiler().popPush("opaque_particles");
+		if (!SpeedrunF3.isPieChartOpen()) {
+			minecraft.getProfiler().popPush("opaque_particles");
+		}
 
 		MultiBufferSource.BufferSource bufferSource = renderBuffers.bufferSource();
 

@@ -1,5 +1,6 @@
 package net.coderbot.iris.mixin;
 
+import dev.cornea.pupil.client.SpeedrunF3;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
 import com.mojang.math.Vector3f;
@@ -87,7 +88,9 @@ public class MixinLevelRenderer {
 	@Inject(method = RENDER_LEVEL, at = @At(value = "RETURN", shift = At.Shift.BEFORE))
 	private void iris$endLevelRender(PoseStack poseStack, float tickDelta, long limitTime, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projection, CallbackInfo callback) {
 		HandRenderer.INSTANCE.renderTranslucent(poseStack, tickDelta, camera, gameRenderer, pipeline);
-		Minecraft.getInstance().getProfiler().popPush("iris_final");
+		if (!SpeedrunF3.isPieChartOpen()) {
+			Minecraft.getInstance().getProfiler().popPush("iris_final");
+		}
 		pipeline.finalizeLevelRendering();
 		pipeline = null;
 		Program.unbind();
@@ -263,7 +266,9 @@ public class MixinLevelRenderer {
 										CallbackInfo ci) {
 		pipeline.beginHand();
 		HandRenderer.INSTANCE.renderSolid(poseStack, tickDelta, camera, gameRenderer, pipeline);
-		Minecraft.getInstance().getProfiler().popPush("iris_pre_translucent");
+		if (!SpeedrunF3.isPieChartOpen()) {
+			Minecraft.getInstance().getProfiler().popPush("iris_pre_translucent");
+		}
 		pipeline.beginTranslucents();
 	}
 }
