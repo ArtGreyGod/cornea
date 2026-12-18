@@ -66,7 +66,9 @@ public class BenchmarkMod implements ClientModInitializer {
         /** Chests, signs, banners, item frames and the like. */
         BLOCKS(200),
         PARTICLES_WARMUP(140),
-        PARTICLES(200);
+        PARTICLES(200),
+        /** Moves through ungenerated chunks while modifying nearby blocks, to catch chunk-generation stalls. */
+        CHUNKGEN(400);
 
         private final int ticks;
 
@@ -353,6 +355,17 @@ public class BenchmarkMod implements ClientModInitializer {
             case FLY:
                 moveTo(mc, X + tick * SPEED, -90);
                 break;
+            case CHUNKGEN: {
+                double cx = X + tick * 1.0;
+                moveTo(mc, cx, 96, Z + Math.sin(tick * 0.05) * 16.0, -90 + (float) Math.sin(tick * 0.08) * 35.0F);
+                if (tick % 10 == 0) {
+                    int bx = (int) Math.floor(cx) + 4;
+                    int bz = (int) Math.floor(Z);
+                    String block = (tick % 20 == 0) ? "glowstone" : "air";
+                    run(mc.getSingleplayerServer(), java.util.Collections.singletonList("setblock " + bx + " 95 " + bz + " " + block));
+                }
+                break;
+            }
             case WARMUP:
             case BUILD:
             case STAND:
@@ -413,7 +426,8 @@ public class BenchmarkMod implements ClientModInitializer {
                 return;
             }
             scene = Scene.values()[scene.ordinal() + 1];
-        } while (!onlyScenes.contains("") && !onlyScenes.contains(scene.name().replace("_WARMUP", "")));
+        } while ((!onlyScenes.contains("") && !onlyScenes.contains(scene.name().replace("_WARMUP", "")))
+                || (onlyScenes.contains("") && scene == Scene.CHUNKGEN));
     }
 
     /**
@@ -475,7 +489,11 @@ public class BenchmarkMod implements ClientModInitializer {
 
         if (lastLogEnd >= 0) {
             for (int i = lastLogEnd; i != end; i = (i + 1) % log.length) {
-                frames.add(log[i]);
+                long ns = log[i];
+                frames.add(ns);
+                if (scene == Scene.CHUNKGEN && ns >= 40_000_000L) {
+                    LOGGER.info("STALL tick={} frameMs={}", tick, String.format(Locale.ROOT, "%.1f", ns / 1e6));
+                }
             }
         }
 
@@ -488,9 +506,17 @@ public class BenchmarkMod implements ClientModInitializer {
         double total = Arrays.stream(sorted).sum() / 1e9;
         double slowest = Arrays.stream(sorted, sorted.length - slow, sorted.length).average().orElse(0);
 
-        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f, \"cpuMs\": %.3f, \"allocatedKb\": %d, \"gcs\": %d, \"gcMs\": %d",
+        int over50 = 0, over100 = 0, over250 = 0;
+        for (long ns : sorted) {
+            if (ns >= 50_000_000L) over50++;
+            if (ns >= 100_000_000L) over100++;
+            if (ns >= 250_000_000L) over250++;
+        }
+
+        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f, \"over50\": %d, \"over100\": %d, \"over250\": %d, \"cpuMs\": %.3f, \"allocatedKb\": %d, \"gcs\": %d, \"gcMs\": %d",
                 scene.name().toLowerCase(Locale.ROOT), sorted.length, sorted.length / total, 1e9 / slowest,
                 sorted[sorted.length / 2] / 1e6, sorted[sorted.length - 1] / 1e6,
+                over50, over100, over250,
                 (total * 1e3 - (waitNanos - waitStart) / 1e6) / sorted.length, (getAllocatedBytes() - allocatedStart) / 1024 / sorted.length,
                 getGarbageCollections(false) - gcStart, getGarbageCollections(true) - gcTimeStart));
     }
