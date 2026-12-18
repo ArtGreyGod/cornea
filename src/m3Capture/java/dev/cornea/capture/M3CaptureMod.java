@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.GlUtil;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.cornea.glcore.gl.GlCoreContext;
 import dev.cornea.pupil.client.SodiumClientMod;
+import dev.cornea.pupil.client.render.SodiumWorldRenderer;
 import dev.cornea.pupil.client.gui.options.control.ControlElement;
 import dev.cornea.pupil.client.util.Dim2i;
 import dev.cornea.pupil.client.gui.SodiumOptionsGUI;
@@ -96,8 +97,12 @@ public final class M3CaptureMod implements ClientModInitializer {
         /** Layers of water, stained glass and ice behind each other, across several of Pupil's regions. */
         TRANSLUCENT,
         /** Entities with an outline that is visible through walls. */
-        GLOWING
+        GLOWING,
+        /** Flies far through new terrain and back again, to see whether memory is freed. Only runs if it's asked for. */
+        FLIGHT
     }
+
+    private static final int FLIGHT_TICKS = 800;
 
     private static final int TRANSLUCENT_Y = 180;
     /** Only these, for example END,TRANSLUCENT. With several times the same pack, this finds problems that come and go. */
@@ -662,8 +667,13 @@ public final class M3CaptureMod implements ClientModInitializer {
     }
 
     private void tickScene(Minecraft mc, Scene scene) throws IOException {
-        if (!ONLY_SCENES.isEmpty() && !ONLY_SCENES.contains(scene.name())) {
+        if (ONLY_SCENES.isEmpty() ? scene == Scene.FLIGHT : !ONLY_SCENES.contains(scene.name())) {
             nextScene(false);
+            return;
+        }
+
+        if (scene == Scene.FLIGHT && waitTicks < FLIGHT_TICKS) {
+            tickFlight(mc);
             return;
         }
 
@@ -739,7 +749,7 @@ public final class M3CaptureMod implements ClientModInitializer {
         LOGGER.info("CHUNKS {}: {} received, {}, after {} ticks", fileName, mc.level.getChunkSource().getLoadedChunksCount(),
                 mc.levelRenderer.getChunkStatistics(), waitTicks);
 
-        if (!ONLY_SCENES.isEmpty() && !lateCapture) {
+        if (!ONLY_SCENES.isEmpty() && !lateCapture && scene != Scene.FLIGHT && !featureTest) {
             lateCapture = true;
             waitTicks = 0;
             return;
@@ -767,6 +777,22 @@ public final class M3CaptureMod implements ClientModInitializer {
         }
 
         nextScene(featureTest);
+    }
+
+    private void tickFlight(Minecraft mc) {
+        // 1.5 blocks per tick, twice as fast as sprinting
+        double distance = Math.min(waitTicks, FLIGHT_TICKS - waitTicks) * 1.5;
+        mc.player.abilities.flying = true;
+        mc.player.setDeltaMovement(0, 0, 0);
+        mc.player.setPos(baseX + distance, 130, baseZ);
+        snapClientLook(mc, waitTicks < FLIGHT_TICKS / 2 ? -90 : 90, 20);
+
+        if (waitTicks++ % 100 == 0) {
+            LOGGER.info("FLIGHT {} blocks: {}, {} chunks received, {} MB of Java memory", (int) distance,
+                    String.join(", ", SodiumWorldRenderer.getInstance().getChunkRenderer().getDebugStrings()),
+                    mc.level.getChunkSource().getLoadedChunksCount(),
+                    (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) >> 20);
+        }
     }
 
     private void nextScene(boolean lastOfPack) {
