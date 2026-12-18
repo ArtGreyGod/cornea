@@ -1,6 +1,6 @@
 # Testing Cornea on Windows
 
-Thanks for helping! Cornea was made on a Mac, and nobody has played it on Windows yet. This takes about 30 minutes. If
+Thanks for helping! Cornea was made on a Mac, and nobody has played it on Windows yet. This takes about 40 minutes. If
 something doesn't work, that's useful: write it down and go on with the next step.
 
 You need Windows 10 or 11, a Minecraft Java account, and a graphics card from about the last ten years.
@@ -35,6 +35,9 @@ Take screenshots with **F2**. For each line, write down **OK**, or what went wro
 - [ ] Press **F3** and take a screenshot. It shows your graphics card and the FPS.
 - [ ] Fly around for two minutes. No holes in the world, no flickering, no crash.
 - [ ] **Options → Video Settings**: click through all four tabs on the left. Switch fullscreen on and off.
+- [ ] Summon a few mobs and make them glow: `/summon cow`, `/summon villager`, then `/effect give @e glowing 60`. Each has a white
+      outline that also shows through walls. It goes away with `/effect clear @e`.
+- [ ] Make the window smaller and bigger. The picture always fills all of it, without old parts or black areas.
 
 **The test picture.** This shows with colored squares which shader features work. Each square needs something to look at, so build
 this small scene first:
@@ -70,6 +73,14 @@ this small scene first:
 - [ ] Mellow: **Settings → Terrain & Lighting → Colored Lights → Voxelised**. Place torches and other lights at night.
 - [ ] BSL: **Settings → Lighting → Multi-Colored Blocklight → On**. The same.
 - [ ] If a pop-up says that a setting isn't supported, take a screenshot of it.
+
+**Pupil without Cornea.** Pupil makes the game faster, and also works on its own:
+
+- [ ] Close the game. In Prism, under **Mods**, turn off Cornea and add `pupil-….jar` from the
+      [releases page](https://github.com/ArtGreyGod/pupil/releases).
+- [ ] The game starts. **Options → Video Settings** shows "Pupil" at the top left, and three tabs.
+- [ ] Fly around in the world from before for two minutes, and press **F3** for a screenshot. No holes, no flickering.
+- [ ] If something is wrong: **Performance → Use Chunk Multi-Draw** off. Write down whether that fixes it.
 
 ## 3. Send back
 

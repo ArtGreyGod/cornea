@@ -273,6 +273,7 @@ tasks.register('runM3ProductionCapture', net.fabricmc.loom.task.prod.ClientProdu
     programArgs.addAll('--width', '1280', '--height', '720')
     jvmArgs.addAll(
             "-Dcornea.m3OutputDir=${file(providers.gradleProperty('captureOutput').getOrElse('build/m3-production'))}",
+            "-Dcornea.disablePupil=${providers.gradleProperty('disablePupil').getOrElse('false')}",
             "-Dcornea.m3Scenes=${providers.gradleProperty('captureScenes').getOrElse('')}",
             "-Dcornea.m3DisableMultidraw=${providers.gradleProperty('disableMultidraw').getOrElse('false')}",
             "-Dcornea.m3Packs=${providers.gradleProperty('m3Packs').getOrElse('MakeUp-UltraFast-9.3h.zip,BSL_v10.1.3.zip,off')}",
