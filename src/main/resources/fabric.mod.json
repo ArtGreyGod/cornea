@@ -23,7 +23,6 @@
   },
   "mixins": [
     "mixins.cornea.json",
-    "cornea-batched-entity-rendering.mixins.json",
     "mixins.cornea.fantastic.json",
     "mixins.cornea.vertexformat.json",
     "mixins.cornea.bettermipmaps.json",
