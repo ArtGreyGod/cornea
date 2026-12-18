@@ -521,10 +521,28 @@ public final class M3CaptureMod implements ClientModInitializer {
                 break;
             case 250:
                 logWindow(mc, "windowed again");
+                // Fill the screen with the window (macOS "Window -> Fill") while override is still active
+                fillWindowToWorkArea(mc);
+                break;
+            case 254:
+                logWindow(mc, "filled keeps override");
+                capture(mc, "settings_5b_filled.png");
+                // Change resolution while filled: window must stay filled, framebuffer must follow the new resolution
+                clickResolution(mc, 0.9);
+                break;
+            case 256:
+                clickApply(mc);
+                break;
+            case 258:
+                logWindow(mc, "filled after change");
+                clickResolution(mc, 0.1);
                 clickResolution(mc, 0.1);
                 break;
             case 260:
                 clickApply(mc);
+                break;
+            case 261:
+                logWindow(mc, "filled back to default");
                 break;
             case 262:
                 GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 720);
@@ -634,9 +652,24 @@ public final class M3CaptureMod implements ClientModInitializer {
         }
     }
 
+    private static void fillWindowToWorkArea(Minecraft mc) {
+        com.mojang.blaze3d.platform.Monitor monitor = mc.getWindow().findBestMonitor();
+        if (monitor != null) {
+            int[] wx = new int[1], wy = new int[1], ww = new int[1], wh = new int[1];
+            GLFW.glfwGetMonitorWorkarea(monitor.getMonitor(), wx, wy, ww, wh);
+            if (ww[0] > 0 && wh[0] > 0) {
+                GLFW.glfwSetWindowPos(mc.getWindow().getWindow(), wx[0], wy[0]);
+                GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), ww[0], wh[0]);
+            }
+        }
+    }
+
     private void logWindow(Minecraft mc, String step) {
-        LOGGER.info("SETTINGS {}: window={}x{} framebuffer={}x{} fullscreen={} override={}x{} mode={}", step,
+        int[] aw = new int[1], ah = new int[1];
+        GLFW.glfwGetFramebufferSize(mc.getWindow().getWindow(), aw, ah);
+        LOGGER.info("SETTINGS {}: window={}x{} framebuffer={}x{} actualFb={}x{} fullscreen={} override={}x{} mode={}", step,
                 mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight(), mc.getWindow().getWidth(), mc.getWindow().getHeight(),
+                aw[0], ah[0],
                 mc.getWindow().isFullscreen(), mc.options.overrideWidth, mc.options.overrideHeight,
                 mc.getWindow().getPreferredFullscreenVideoMode());
     }
