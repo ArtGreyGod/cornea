@@ -10,7 +10,7 @@ The Cornea jar contains these libraries, unchanged. Cornea itself, Pupil and Cor
 | [SLF4J](https://github.com/qos-ch/slf4j) 1.7.12 API | MIT |
 | [Fabric API](https://github.com/FabricMC/fabric) modules: key bindings, resource loader | Apache-2.0 |
 | [JOML](https://github.com/JOML-CI/JOML), vendored by Iris | MIT |
-| ithaka-digraph by Odysseus Software, vendored by Iris | Apache-2.0 |
+| ithaka-digraph by Odysseus Software, vendored by Iris, inside of Pupil | Apache-2.0 |
 
 The complete source code of Cornea, with build instructions, is public:
 [cornea](https://github.com/ArtGreyGod/cornea), [pupil](https://github.com/ArtGreyGod/pupil),

@@ -5,6 +5,8 @@ import com.google.common.collect.Sets;
 import com.mojang.blaze3d.platform.GlDebug;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cornea.pupil.client.gui.theme.SettingsSidebar;
+import net.coderbot.batchedentityrendering.impl.BatchingSettings;
+import net.coderbot.iris.block_rendering.BlockRenderingSettings;
 import net.coderbot.iris.compat.sodium.SodiumVersionCheck;
 import net.coderbot.iris.config.IrisConfig;
 import net.coderbot.iris.config.CorneaRuntimeSettings;
@@ -135,6 +137,7 @@ public class Iris {
 		IRIS_VERSION = iris.getMetadata().getVersion();
 
 		this.updateChecker = new UpdateChecker(IRIS_VERSION);
+		BatchingSettings.set(() -> BlockRenderingSettings.INSTANCE.shouldSeparateEntityDraws(), () -> getIrisConfig().areDebugOptionsEnabled());
 		SettingsSidebar.setBrand(MODNAME, IRIS_VERSION.getFriendlyString().split("\\+")[0]);
 
 		try {
