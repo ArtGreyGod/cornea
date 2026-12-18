@@ -28,15 +28,15 @@ This is a beta.
 
 ## Speed
 
-Without shaders, on an M4 at 1280x720 pixels, it is 23 to 32% faster than Minecraft without mods.
-[All measurements](docs/evidence/m6/README.md).
+Without shaders, on an M4 at 2560x1440 pixels, it has about twice the frame rate of Minecraft without mods, and four times with 240
+mobs in view (124 and 527 FPS). Not measured on Windows yet. [All measurements](docs/evidence/0.2.0/README.md).
 
 ## Parts
 
 | Repository | What it does |
 | --- | --- |
 | **cornea** | Loads and runs shader packs |
-| [pupil](https://github.com/ArtGreyGod/pupil) | Faster chunk rendering and the settings menu, a backport of Sodium 0.2.0 |
+| [pupil](https://github.com/ArtGreyGod/pupil) | Makes the game faster, and the settings menu. Based on Sodium 0.2.0, and also works alone |
 | [cornea-glcore](https://github.com/ArtGreyGod/cornea-glcore) | Runs Minecraft 1.16.1 on an OpenGL 4.1 core context |
 
 ## Building

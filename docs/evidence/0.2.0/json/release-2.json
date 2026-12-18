@@ -1,0 +1,9 @@
+{"renderer": "Apple M4", "gl": "4.1 Metal - 91.7", "java": "1.8.0_514", "framebuffer": "2560x1440", "renderDistance": 12, "results": [
+{"setup": "pupil", "pack": "off", "scene": "build", "seconds": 0.15},
+{"setup": "pupil", "pack": "off", "scene": "stand", "frames": 2697, "fps": 271.1, "low1": 137.5, "medianMs": 3.596, "maxMs": 12.7, "cpuMs": 1.723, "allocatedKb": 51, "gcs": 1, "gcMs": 10},
+{"setup": "pupil", "pack": "off", "scene": "turn", "frames": 3240, "fps": 277.4, "low1": 108.1, "medianMs": 3.415, "maxMs": 16.1, "cpuMs": 1.571, "allocatedKb": 49, "gcs": 0, "gcMs": 0},
+{"setup": "pupil", "pack": "off", "scene": "fly", "frames": 5319, "fps": 296.3, "low1": 93.0, "medianMs": 3.123, "maxMs": 21.7, "cpuMs": 1.747, "allocatedKb": 65, "gcs": 1, "gcMs": 18},
+{"setup": "pupil", "pack": "off", "scene": "mobs", "frames": 2375, "fps": 238.7, "low1": 80.6, "medianMs": 3.390, "maxMs": 20.6, "cpuMs": 2.990, "allocatedKb": 1371, "gcs": 6, "gcMs": 79},
+{"setup": "pupil", "pack": "off", "scene": "blocks", "frames": 3362, "fps": 337.9, "low1": 124.8, "medianMs": 2.543, "maxMs": 11.8, "cpuMs": 2.058, "allocatedKb": 633, "gcs": 3, "gcMs": 24},
+{"setup": "pupil", "pack": "off", "scene": "particles", "frames": 3296, "fps": 331.2, "low1": 99.7, "medianMs": 2.551, "maxMs": 19.4, "cpuMs": 1.685, "allocatedKb": 391, "gcs": 2, "gcMs": 18}
+]}

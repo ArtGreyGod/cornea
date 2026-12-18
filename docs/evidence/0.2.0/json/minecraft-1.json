@@ -1,0 +1,9 @@
+{"renderer": "Apple M4", "gl": "2.1 Metal - 91.7", "java": "1.8.0_514", "framebuffer": "2560x1440", "renderDistance": 12, "results": [
+{"setup": "minecraft", "pack": "off", "scene": "build", "seconds": 0.85},
+{"setup": "minecraft", "pack": "off", "scene": "stand", "frames": 2556, "fps": 256.9, "low1": 106.7, "medianMs": 3.469, "maxMs": 17.1, "cpuMs": 2.274, "allocatedKb": 358, "gcs": 2, "gcMs": 27},
+{"setup": "minecraft", "pack": "off", "scene": "turn", "frames": 3005, "fps": 257.5, "low1": 96.8, "medianMs": 3.453, "maxMs": 18.8, "cpuMs": 2.121, "allocatedKb": 326, "gcs": 5, "gcMs": 61},
+{"setup": "minecraft", "pack": "off", "scene": "fly", "frames": 5038, "fps": 280.7, "low1": 86.7, "medianMs": 3.109, "maxMs": 24.0, "cpuMs": 2.374, "allocatedKb": 360, "gcs": 8, "gcMs": 68},
+{"setup": "minecraft", "pack": "off", "scene": "mobs", "frames": 1243, "fps": 124.9, "low1": 66.8, "medianMs": 7.615, "maxMs": 17.7, "cpuMs": 6.561, "allocatedKb": 2089, "gcs": 3, "gcMs": 19},
+{"setup": "minecraft", "pack": "off", "scene": "blocks", "frames": 2213, "fps": 222.4, "low1": 114.6, "medianMs": 4.090, "maxMs": 12.0, "cpuMs": 3.552, "allocatedKb": 1751, "gcs": 5, "gcMs": 33},
+{"setup": "minecraft", "pack": "off", "scene": "particles", "frames": 2931, "fps": 294.5, "low1": 120.6, "medianMs": 2.900, "maxMs": 11.6, "cpuMs": 2.370, "allocatedKb": 860, "gcs": 3, "gcMs": 10}
+]}
