@@ -316,10 +316,13 @@ tasks.register('remapBenchmarkJar', net.fabricmc.loom.task.RemapJarTask) {
 }
 
 tasks.register('runBenchmark', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    // "minecraft" is without Cornea, "pupil-off" uses the chunk rendering of vanilla.
+    // "minecraft" is without Cornea, "pupil-off" uses the chunk rendering of vanilla, "pupil-alone" is Pupil without Cornea.
     def setup = providers.gradleProperty('benchmarkSetup').getOrElse('pupil')
     mods.setFrom(tasks.named('remapBenchmarkJar'), configurations.named('productionRuntimeMods'))
-    if (setup != 'minecraft') {
+    if (setup == 'pupil-alone') {
+        dependsOn gradle.includedBuild('pupil').task(':remapJar')
+        mods.from(file("../pupil/build/libs/pupil-${project.pupil_version}.jar"))
+    } else if (setup != 'minecraft') {
         // -PbenchmarkJar=/path/to/another.jar compares with another version
         mods.from(providers.gradleProperty('benchmarkJar').map { file(it) as Object }.getOrElse(tasks.named('remapJar')))
     }
@@ -331,7 +334,7 @@ tasks.register('runBenchmark', net.fabricmc.loom.task.prod.ClientProductionRunTa
             "-Dcornea.benchmark.output=${providers.gradleProperty('benchmarkOutput').getOrElse('')}",
             "-Dcornea.benchmark.scenes=${providers.gradleProperty('benchmarkScenes').getOrElse('')}",
             "-Dcornea.benchmark.distance=${providers.gradleProperty('benchmarkDistance').getOrElse('12')}",
-            "-Dcornea.benchmark.packs=${setup == 'minecraft' ? 'off' : providers.gradleProperty('benchmarkPacks').getOrElse('off')}",
+            "-Dcornea.benchmark.packs=${setup in ['minecraft', 'pupil-alone'] ? 'off' : providers.gradleProperty('benchmarkPacks').getOrElse('off')}",
             "-Dcornea.disablePupil=${setup == 'pupil-off'}")
     // For example -PbenchmarkJvmArgs=-XX:StartFlightRecording=filename=/tmp/pupil.jfr
     jvmArgs.addAll(providers.gradleProperty('benchmarkJvmArgs').map { it.split(' ') as List }.getOrElse([]))

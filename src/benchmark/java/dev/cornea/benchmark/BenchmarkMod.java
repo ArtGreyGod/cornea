@@ -280,7 +280,7 @@ public class BenchmarkMod implements ClientModInitializer {
             return;
         }
 
-        if (!setup.equals("minecraft") && !prepareOnly) {
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("cornea") && !prepareOnly) {
             selectPack(packs[pack]);
         }
 
