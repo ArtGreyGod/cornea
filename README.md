@@ -37,7 +37,9 @@ This is a beta.
 ## Speed
 
 Without shaders, on an M4 at 2560x1440 pixels, it has about twice the frame rate of Minecraft without mods, and four times with 240
-mobs in view (124 and 527 FPS). Not measured on Windows yet. [All measurements](docs/evidence/0.2.0/README.md).
+mobs in view (124 and 527 FPS). Pupil also eliminates lighting and chunk-rebuild stalls when loading new chunks, cutting worst-frame
+spikes by two thirds and raising 1% low FPS by over 50% at render distance 16. Not measured on Windows yet.
+[All measurements](docs/evidence/0.2.0/README.md).
 
 ## Parts
 
