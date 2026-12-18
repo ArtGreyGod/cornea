@@ -91,7 +91,49 @@ public class BenchmarkMod implements ClientModInitializer {
 
     /** How long the render thread waited for the graphics card. */
     public static long waitNanos;
+    private static volatile long lastFrameEndNs;
+    private static volatile Thread renderThread;
+    private static volatile boolean watchStalls;
+    private static volatile long lastDumpNs;
     private long waitStart, allocatedStart, gcStart, gcTimeStart;
+
+    public static void onFrameEnd(long nowNs, long swapNs) {
+        long prev = lastFrameEndNs;
+        lastFrameEndNs = nowNs;
+        if (watchStalls && prev > 0 && (nowNs - prev) >= 35_000_000L) {
+            LOGGER.info("FRAME_END total={}ms swap={}ms",
+                    String.format(Locale.ROOT, "%.1f", (nowNs - prev) / 1e6),
+                    String.format(Locale.ROOT, "%.1f", swapNs / 1e6));
+        }
+    }
+
+    private static void startWatchdog() {
+        renderThread = Thread.currentThread();
+        Thread t = new Thread(() -> {
+            while (true) {
+                try {
+                    Thread.sleep(15);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (!watchStalls) continue;
+                long now = System.nanoTime();
+                long start = lastFrameEndNs;
+                if (start > 0 && (now - start) >= 30_000_000L && (now - lastDumpNs) >= 80_000_000L) {
+                    lastDumpNs = now;
+                    StackTraceElement[] st = renderThread.getStackTrace();
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("WATCHDOG_STALL elapsed=").append(String.format(Locale.ROOT, "%.1f", (now - start) / 1e6)).append("ms\n");
+                    for (int i = 0; i < Math.min(18, st.length); i++) {
+                        sb.append("  at ").append(st[i]).append('\n');
+                    }
+                    LOGGER.info(sb.toString());
+                }
+            }
+        }, "StallWatchdog");
+        t.setDaemon(true);
+        t.start();
+    }
     /** If set, the picture that the player really sees in the window is compared with the one that the game drew. */
     public static boolean checkWindow;
 
@@ -104,6 +146,10 @@ public class BenchmarkMod implements ClientModInitializer {
     private long buildStart;
     private final List<byte[]> pictures = new ArrayList<>();
     private final List<Long> pictureTimes = new ArrayList<>();
+    private final List<Double> serverLatenciesMs = new ArrayList<>();
+    private double maxServerTickMs;
+    private double sumServerAvgMspt;
+    private int serverSamples;
 
     @Override
     public void onInitializeClient() {
@@ -332,6 +378,13 @@ public class BenchmarkMod implements ClientModInitializer {
         collectFrames(mc.getFrameTimer());
 
         if (tick == 0) {
+            if (scene == Scene.CHUNKGEN && Boolean.getBoolean("cornea.benchmark.watchdog")) {
+                if (renderThread == null) startWatchdog();
+                lastFrameEndNs = System.nanoTime();
+                watchStalls = true;
+            } else {
+                watchStalls = false;
+            }
             frames.clear();
             waitStart = waitNanos;
             allocatedStart = getAllocatedBytes();
@@ -340,6 +393,10 @@ public class BenchmarkMod implements ClientModInitializer {
             buildStart = System.nanoTime();
             pictures.clear();
             pictureTimes.clear();
+            serverLatenciesMs.clear();
+            maxServerTickMs = 0;
+            sumServerAvgMspt = 0;
+            serverSamples = 0;
 
             if (scene == Scene.BUILD) {
                 mc.levelRenderer.allChanged();
@@ -356,13 +413,38 @@ public class BenchmarkMod implements ClientModInitializer {
                 moveTo(mc, X + tick * SPEED, -90);
                 break;
             case CHUNKGEN: {
-                double cx = X + tick * 1.0;
+                // Start far from the pre-generated area so the integrated server actually generates new chunks.
+                double cx = 5000.5 + tick * 0.8;
                 moveTo(mc, cx, 96, Z + Math.sin(tick * 0.05) * 16.0, -90 + (float) Math.sin(tick * 0.08) * 35.0F);
-                if (tick % 10 == 0) {
-                    int bx = (int) Math.floor(cx) + 4;
-                    int bz = (int) Math.floor(Z);
-                    String block = (tick % 20 == 0) ? "glowstone" : "air";
-                    run(mc.getSingleplayerServer(), java.util.Collections.singletonList("setblock " + bx + " 95 " + bz + " " + block));
+                IntegratedServer srv = mc.getSingleplayerServer();
+                if (srv != null) {
+                    sumServerAvgMspt += srv.getAverageTickTime();
+                    serverSamples++;
+                    for (long t : srv.tickTimes) {
+                        double ms = t / 1e6;
+                        if (ms > maxServerTickMs) maxServerTickMs = ms;
+                    }
+                    if (tick % 10 == 0) {
+                        int bx = (int) Math.floor(cx) + 4;
+                        int bz = (int) Math.floor(Z);
+                        net.minecraft.core.BlockPos bpos = new net.minecraft.core.BlockPos(bx, 95, bz);
+                        mc.particleEngine.destroy(bpos, net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+                        String block = (tick % 20 == 0) ? "oak_log" : "air";
+                        long sentNs = System.nanoTime();
+                        int curTick = tick;
+                        srv.execute(() -> {
+                            srv.getCommands().performCommand(srv.createCommandSourceStack().withSuppressedOutput(), "setblock " + bx + " 95 " + bz + " " + block);
+                            double latMs = (System.nanoTime() - sentNs) / 1e6;
+                            synchronized (serverLatenciesMs) {
+                                serverLatenciesMs.add(latMs);
+                            }
+                            if (latMs >= 100.0) {
+                                LOGGER.info("SERVER_LATENCY tick={} latMs={} avgMspt={}", curTick,
+                                        String.format(Locale.ROOT, "%.1f", latMs),
+                                        String.format(Locale.ROOT, "%.1f", srv.getAverageTickTime()));
+                            }
+                        });
+                    }
                 }
                 break;
             }
@@ -398,6 +480,7 @@ public class BenchmarkMod implements ClientModInitializer {
     }
 
     private void endScene(Minecraft mc) throws Exception {
+        watchStalls = false;
         if (scene == Scene.BUILD) {
             addResult(String.format(Locale.ROOT, "\"scene\": \"build\", \"seconds\": %.2f", findBuildTime() / 1e9));
         } else if (!scene.name().endsWith("WARMUP")) {
@@ -513,10 +596,23 @@ public class BenchmarkMod implements ClientModInitializer {
             if (ns >= 250_000_000L) over250++;
         }
 
-        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f, \"over50\": %d, \"over100\": %d, \"over250\": %d, \"cpuMs\": %.3f, \"allocatedKb\": %d, \"gcs\": %d, \"gcMs\": %d",
+        double maxLat = 0, avgLat = 0;
+        synchronized (serverLatenciesMs) {
+            if (!serverLatenciesMs.isEmpty()) {
+                for (double v : serverLatenciesMs) {
+                    avgLat += v;
+                    if (v > maxLat) maxLat = v;
+                }
+                avgLat /= serverLatenciesMs.size();
+            }
+        }
+        double avgMspt = serverSamples > 0 ? sumServerAvgMspt / serverSamples : 0;
+
+        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f, \"over50\": %d, \"over100\": %d, \"over250\": %d, \"avgMspt\": %.1f, \"maxServerTickMs\": %.1f, \"avgServerLatMs\": %.1f, \"maxServerLatMs\": %.1f, \"cpuMs\": %.3f, \"allocatedKb\": %d, \"gcs\": %d, \"gcMs\": %d",
                 scene.name().toLowerCase(Locale.ROOT), sorted.length, sorted.length / total, 1e9 / slowest,
                 sorted[sorted.length / 2] / 1e6, sorted[sorted.length - 1] / 1e6,
                 over50, over100, over250,
+                avgMspt, maxServerTickMs, avgLat, maxLat,
                 (total * 1e3 - (waitNanos - waitStart) / 1e6) / sorted.length, (getAllocatedBytes() - allocatedStart) / 1024 / sorted.length,
                 getGarbageCollections(false) - gcStart, getGarbageCollections(true) - gcTimeStart));
     }

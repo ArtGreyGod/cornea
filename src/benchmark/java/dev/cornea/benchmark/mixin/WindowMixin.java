@@ -40,6 +40,8 @@ public class WindowMixin {
 
     @Inject(method = "method_15998", at = @At("RETURN"), remap = false)
     private void benchmark$stopWaiting(CallbackInfo ci) {
-        BenchmarkMod.waitNanos += System.nanoTime() - benchmark$displayStart;
+        long now = System.nanoTime();
+        BenchmarkMod.waitNanos += now - benchmark$displayStart;
+        BenchmarkMod.onFrameEnd(now, now - benchmark$displayStart);
     }
 }
