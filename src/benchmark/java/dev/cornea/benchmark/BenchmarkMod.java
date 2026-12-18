@@ -87,7 +87,7 @@ public class BenchmarkMod implements ClientModInitializer {
 
     /** How long the render thread waited for the graphics card. */
     public static long waitNanos;
-    private long waitStart, allocatedStart;
+    private long waitStart, allocatedStart, gcStart, gcTimeStart;
     /** If set, the picture that the player really sees in the window is compared with the one that the game drew. */
     public static boolean checkWindow;
 
@@ -241,7 +241,10 @@ public class BenchmarkMod implements ClientModInitializer {
         server.execute(() -> {
             for (String command : new String[] {"gamerule doDaylightCycle false", "gamerule doWeatherCycle false",
                     "gamerule doMobSpawning false", "gamerule doFireTick false", "gamerule randomTickSpeed 0", "time set 3500",
-                    "weather clear 1000000", "kill @e[type=!player]"}) {
+                    "weather clear 1000000",
+                    // Peaceful removes husks, witches and creepers. Without loot, the mobs of one scene leave nothing behind for the next.
+                    "difficulty easy", "gamerule doMobLoot false", "gamerule doEntityDrops false", "gamerule doTileDrops false",
+                    "kill @e[type=!player]"}) {
                 server.getCommands().performCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
             }
         });
@@ -311,6 +314,8 @@ public class BenchmarkMod implements ClientModInitializer {
             frames.clear();
             waitStart = waitNanos;
             allocatedStart = getAllocatedBytes();
+            gcStart = getGarbageCollections(false);
+            gcTimeStart = getGarbageCollections(true);
             buildStart = System.nanoTime();
             pictures.clear();
             pictureTimes.clear();
@@ -365,6 +370,12 @@ public class BenchmarkMod implements ClientModInitializer {
             addResult(String.format(Locale.ROOT, "\"scene\": \"build\", \"seconds\": %.2f", findBuildTime() / 1e9));
         } else if (!scene.name().endsWith("WARMUP")) {
             addFrameResult();
+        }
+
+        if (scene == Scene.MOBS) {
+            long mobs = java.util.stream.StreamSupport.stream(mc.level.entitiesForRendering().spliterator(), false)
+                    .filter(entity -> entity != mc.player).count();
+            LOGGER.info("MOBS {} of 240 are there", mobs);
         }
 
         if (scene == Scene.STAND || scene.ordinal() > Scene.FLY.ordinal() && !scene.name().endsWith("WARMUP")) {
@@ -458,10 +469,17 @@ public class BenchmarkMod implements ClientModInitializer {
         double total = Arrays.stream(sorted).sum() / 1e9;
         double slowest = Arrays.stream(sorted, sorted.length - slow, sorted.length).average().orElse(0);
 
-        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f, \"cpuMs\": %.3f, \"allocatedKb\": %d",
+        addResult(String.format(Locale.ROOT, "\"scene\": \"%s\", \"frames\": %d, \"fps\": %.1f, \"low1\": %.1f, \"medianMs\": %.3f, \"maxMs\": %.1f, \"cpuMs\": %.3f, \"allocatedKb\": %d, \"gcs\": %d, \"gcMs\": %d",
                 scene.name().toLowerCase(Locale.ROOT), sorted.length, sorted.length / total, 1e9 / slowest,
                 sorted[sorted.length / 2] / 1e6, sorted[sorted.length - 1] / 1e6,
-                (total * 1e3 - (waitNanos - waitStart) / 1e6) / sorted.length, (getAllocatedBytes() - allocatedStart) / 1024 / sorted.length));
+                (total * 1e3 - (waitNanos - waitStart) / 1e6) / sorted.length, (getAllocatedBytes() - allocatedStart) / 1024 / sorted.length,
+                getGarbageCollections(false) - gcStart, getGarbageCollections(true) - gcTimeStart));
+    }
+
+    /** @return how often the game was stopped to clean up memory, or for how many milliseconds */
+    private static long getGarbageCollections(boolean time) {
+        return java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().stream()
+                .mapToLong(gc -> time ? gc.getCollectionTime() : gc.getCollectionCount()).sum();
     }
 
     /** Called just before the window shows a new frame. */
