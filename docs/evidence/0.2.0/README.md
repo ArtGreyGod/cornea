@@ -33,6 +33,27 @@ Each change was measured by running the versions in turns, and only kept if it h
 Tried and dropped, because they didn't help: flat arrays for model boxes, marking sprites once per item, fewer but larger terrain parts,
 cached wrappers and entity lists in Cornea.
 
+## Speedrun F3
+
+Makes the numbers and the pie chart of the F3 screen like in Minecraft without mods, off by default. Same world and places, near a
+stronghold, a fortress and a bastion, and a spawner with six chests behind a wall:
+
+| | Minecraft | Off | On |
+| --- | --- | --- | --- |
+| `E:`, bastion behind walls | 34 | 1 | 33 |
+| `E:`, stronghold behind walls | 10 to 23 | 0 to 3 | 10 to 23 |
+| `C:`, fortress | 583 to 730 | 177 to 227 | 583 to 833 |
+| Pie chart: block entities, with the spawner | 73% | 56% | 71% |
+| Pie chart: block entities, without | 7 to 11% | 15 to 23% | 8 to 12% |
+
+Average FPS, two runs each:
+
+| | Standing, off / on | Flying, off / on | 240 mobs, off / on |
+| --- | --- | --- | --- |
+| F3 closed | 485 / 511 (one run was disturbed) | 589 / 589 | 497 / 512 |
+| F3 open | 469 / 387 | 523 / 485 | 443 / 431 |
+| Pie chart open | 438 / 380 | 511 / 469 | 396 / 186 |
+
 ## Checks
 
 - `all-packs.jpg`: all five packs and shaders off, as the packaged jar with Loader 0.20.1. 0 GL errors, 32 of 32 feature tests, also with
