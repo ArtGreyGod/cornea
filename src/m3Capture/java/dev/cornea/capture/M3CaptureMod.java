@@ -174,6 +174,13 @@ public final class M3CaptureMod implements ClientModInitializer {
             }
             mc.options.tutorialStep = TutorialSteps.NONE;
             mc.getToasts().clear();
+
+            // Each tick, because the title screen closes F3 again
+            if (Boolean.getBoolean("cornea.m3SpeedrunF3") && mc.level != null) {
+                SodiumClientMod.options().advanced.speedrunF3 = true;
+                mc.options.renderDebug = true;
+                mc.options.renderDebugCharts = true;
+            }
         }
 
         try {
@@ -552,6 +559,9 @@ public final class M3CaptureMod implements ClientModInitializer {
                 clickButton(mc, "Undo");
                 clickTab(mc, 2);
                 break;
+            case 281:
+                moveMouseTo(mc, "Speedrun F3");
+                break;
             case 284:
                 capture(mc, "settings_7_performance.png");
                 break;
@@ -608,6 +618,20 @@ public final class M3CaptureMod implements ClientModInitializer {
         Dim2i dim = findOption(mc, option).getDimensions();
         double scale = (double) mc.getWindow().getScreenWidth() / mc.getWindow().getGuiScaledWidth();
         GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), (dim.getOriginX() + 40) * scale, dim.getCenterY() * scale);
+
+        // The window only hears about it if it's in front, so tell the game directly. The first two numbers are the position.
+        try {
+            double[] position = {(dim.getOriginX() + 40) * scale, dim.getCenterY() * scale};
+            int i = 0;
+            for (java.lang.reflect.Field field : mc.mouseHandler.getClass().getDeclaredFields()) {
+                if (field.getType() == double.class && i < 2) {
+                    field.setAccessible(true);
+                    field.setDouble(mc.mouseHandler, position[i++]);
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void logWindow(Minecraft mc, String step) {

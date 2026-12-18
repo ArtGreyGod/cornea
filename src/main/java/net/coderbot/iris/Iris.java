@@ -137,7 +137,8 @@ public class Iris {
 		IRIS_VERSION = iris.getMetadata().getVersion();
 
 		this.updateChecker = new UpdateChecker(IRIS_VERSION);
-		BatchingSettings.set(() -> BlockRenderingSettings.INSTANCE.shouldSeparateEntityDraws(), () -> getIrisConfig().areDebugOptionsEnabled());
+		BatchingSettings.set(() -> BlockRenderingSettings.INSTANCE.shouldSeparateEntityDraws(), () -> getIrisConfig().areDebugOptionsEnabled(),
+				() -> getPipelineManager().getPipelineNullable() instanceof DeferredWorldRenderingPipeline);
 		SettingsSidebar.setBrand(MODNAME, IRIS_VERSION.getFriendlyString().split("\\+")[0]);
 
 		try {

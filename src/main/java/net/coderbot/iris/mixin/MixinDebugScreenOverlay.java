@@ -1,5 +1,6 @@
 package net.coderbot.iris.mixin;
 
+import dev.cornea.pupil.client.SpeedrunF3;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.gui.option.IrisVideoSettings;
 import net.minecraft.ChatFormatting;
@@ -41,6 +42,13 @@ public abstract class MixinDebugScreenOverlay {
     @Inject(method = "getSystemInformation", at = @At("RETURN"))
     private void iris$appendShaderPackText(CallbackInfoReturnable<List<String>> cir) {
         List<String> messages = cir.getReturnValue();
+
+		// Short, so that it doesn't reach into the pie chart
+		if (SpeedrunF3.isDebugScreenOpen()) {
+			messages.add("[" + Iris.MODNAME + "] " + Iris.getFormattedVersion() + ChatFormatting.RESET + ", "
+					+ (Iris.getIrisConfig().areShadersEnabled() ? Iris.getCurrentPackName() : "shaders off"));
+			return;
+		}
 
 		messages.add("");
 		messages.add("[" + Iris.MODNAME + "] Version: " + Iris.getFormattedVersion());
