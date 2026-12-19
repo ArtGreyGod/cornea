@@ -11,10 +11,11 @@ Shader packs for **Minecraft 1.16.1** on Fabric, on both macOS (Apple Silicon) a
 
 This is a beta.
 
+- **Same download for macOS and Windows:** there is only one Cornea jar (`cornea-glcore` is always built in and used on both systems). It requires a GPU supporting **OpenGL 4.1 or newer** — macOS gets OpenGL 4.1 Core, while Windows and Linux automatically get the highest core profile the driver supports (up to OpenGL 4.6).
 - **macOS (M4):** Complementary Reimagined, BSL, MakeUp, Solas and Mellow work.
 - **Windows:** it builds, but nobody has played it yet. [You can help to test it](docs/windows-test.md).
-- **Not possible on macOS:** compute shaders, shader storage buffers and custom images, because its OpenGL stops at 4.1. If a
-  setting of a pack needs them, Cornea leaves it out and says so.
+- **Not possible on macOS:** compute shaders, shader storage buffers and custom images, because macOS OpenGL stops at 4.1. If a
+  setting of a pack needs them, Cornea leaves it out and says so. On Windows/Linux GPUs with OpenGL 4.3+, those features are available with the same jar.
 
 ## Installing
 
