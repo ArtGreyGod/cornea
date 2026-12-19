@@ -150,8 +150,10 @@ dependencies {
     } else {
         modImplementation "dev.cornea:pupil:${project.pupil_version}"
     }
-    include "dev.cornea:cornea-glcore:${project.cornea_glcore_version}"
-    include "dev.cornea:pupil:${project.pupil_version}"
+    if (!providers.gradleProperty("separatePupil").isPresent()) {
+        include "dev.cornea:cornea-glcore:${project.cornea_glcore_version}"
+        include "dev.cornea:pupil:${project.pupil_version}"
+    }
 
     productionRuntimeMods(fabricApi.module("fabric-api-base", project.fabric_api_version)) {
         transitive = false
@@ -267,6 +269,8 @@ tasks.register('runM3ProductionCapture', net.fabricmc.loom.task.prod.ClientProdu
     if (providers.gradleProperty('captureJar').isPresent()) {
         // -PcaptureJar=/path/to/another.jar compares with another version
         mods.setFrom(file(providers.gradleProperty('captureJar').get()), configurations.named('productionRuntimeMods'))
+    } else if (providers.gradleProperty('separatePupil').isPresent()) {
+        mods.from(file("../pupil/build/libs/pupil-${project.pupil_version}.jar"))
     }
     mods.from(tasks.named('remapM3CaptureJar'))
     runDir = layout.projectDirectory.dir('run/production')
