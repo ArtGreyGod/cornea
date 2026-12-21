@@ -3,6 +3,7 @@ package net.coderbot.iris.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.pipeline.WorldRenderingPhase;
+import net.coderbot.iris.pipeline.WorldRenderingPipeline;
 import net.minecraft.client.Camera;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.LightTexture;
@@ -24,13 +25,19 @@ public class MixinParticleEngine {
 	private void iris$beginDrawingParticles(PoseStack poseStack, MultiBufferSource.BufferSource bufferSource,
 											 LightTexture lightTexture, Camera camera, float f,
 											 CallbackInfo ci) {
-		Iris.getPipelineManager().getPipeline().ifPresent(pipeline -> pipeline.setPhase(WorldRenderingPhase.PARTICLES));
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.setPhase(WorldRenderingPhase.PARTICLES);
+		}
 	}
 
 	@Inject(method = RENDER, at = @At("RETURN"))
 	private void iris$finishDrawingParticles(PoseStack poseStack, MultiBufferSource.BufferSource bufferSource,
 										LightTexture lightTexture, Camera camera, float f,
 										CallbackInfo ci) {
-		Iris.getPipelineManager().getPipeline().ifPresent(pipeline -> pipeline.setPhase(WorldRenderingPhase.NONE));
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.setPhase(WorldRenderingPhase.NONE);
+		}
 	}
 }

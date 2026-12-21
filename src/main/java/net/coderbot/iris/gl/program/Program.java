@@ -5,12 +5,14 @@ import com.mojang.blaze3d.shaders.ProgramManager;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.gl.GlResource;
 import net.coderbot.iris.gl.IrisRenderSystem;
+import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL43C;
 
 public final class Program extends GlResource {
 	private final ProgramUniforms uniforms;
 	private final ProgramSamplers samplers;
 	private final ProgramImages images;
+	private final boolean usesTangent;
 
 	Program(int program, ProgramUniforms uniforms, ProgramSamplers samplers, ProgramImages images) {
 		super(program);
@@ -18,16 +20,22 @@ public final class Program extends GlResource {
 		this.uniforms = uniforms;
 		this.samplers = samplers;
 		this.images = images;
+		this.usesTangent = GL20C.glGetAttribLocation(program, "at_tangent") != -1;
 	}
 
 	public void use() {
-		IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+		IrisRenderSystem.flushPendingBarrier();
 		ProgramManager.glUseProgram(getGlId());
-
 
 		uniforms.update();
 		samplers.update();
 		images.update();
+		if (images.getActiveImages() > 0) {
+			IrisRenderSystem.markBarrierNeeded(
+					GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT
+					| GL43C.GL_TEXTURE_FETCH_BARRIER_BIT
+					| GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+		}
 	}
 
 	public static void unbind() {
@@ -52,5 +60,9 @@ public final class Program extends GlResource {
 
 	public int getActiveImages() {
 		return images.getActiveImages();
+	}
+
+	public boolean usesTangent() {
+		return usesTangent;
 	}
 }

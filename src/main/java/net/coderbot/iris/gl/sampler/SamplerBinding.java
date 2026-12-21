@@ -32,6 +32,15 @@ public class SamplerBinding {
 		}
 	}
 
+	public void updateNoRestore() {
+		IrisRenderSystem.bindSamplerToUnit(textureUnit, sampler);
+		IrisRenderSystem.bindTextureToUnitNoRestore(textureType.getGlType(), textureUnit, texture.getAsInt());
+
+		if (notifier != null) {
+			notifier.setListener(this::updateSampler);
+		}
+	}
+
 	private void updateSampler() {
 		IrisRenderSystem.bindSamplerToUnit(textureUnit, sampler);
 		IrisRenderSystem.bindTextureToUnit(textureType.getGlType(), textureUnit, texture.getAsInt());

@@ -121,6 +121,37 @@ public class IrisFunctionsTest {
 		trivialTest(VectorType.VEC2, "clamp(vec2(5.0, 5.0), clamp(vec2(2.0, 3.0), vec2(0.0, 0.0), vec2(10.0, 10.0)), vec2(1.0, 1.0))", result -> {
 			Assertions.assertEquals(new Vector2f(2.0f, 3.0f), result.objectReturn);
 		});
+
+		IrisFunctions.beginVectorScope();
+		final Object[] firstResult = new Object[1];
+		try {
+			trivialTest(VectorType.VEC2, "(vec2(1.0, 2.0) + vec2(3.0, 4.0)) + (vec2(10.0, 20.0) + vec2(30.0, 40.0))", result -> {
+				firstResult[0] = result.objectReturn;
+				Assertions.assertEquals(new Vector2f(44.0f, 66.0f), result.objectReturn);
+			});
+			trivialTest(VectorType.VEC3, "(vec3(1.0, 2.0, 3.0) + vec3(4.0, 5.0, 6.0)) + (vec3(10.0, 20.0, 30.0) + vec3(40.0, 50.0, 60.0))", result -> {
+				Assertions.assertEquals(new Vector3f(55.0f, 77.0f, 99.0f), result.objectReturn);
+			});
+			trivialTest(VectorType.VEC2, "(-vec2(1.0, 2.0)) + (-vec2(10.0, 20.0))", result -> {
+				Assertions.assertEquals(new Vector2f(-11.0f, -22.0f), result.objectReturn);
+			});
+			trivialTest(VectorType.VEC2, "clamp(vec2(5.0, 5.0), clamp(vec2(2.0, 3.0), vec2(0.0, 0.0), vec2(10.0, 10.0)), vec2(1.0, 1.0))", result -> {
+				Assertions.assertEquals(new Vector2f(2.0f, 3.0f), result.objectReturn);
+			});
+		} finally {
+			IrisFunctions.endVectorScope();
+		}
+
+		// Confirm a new scope reuses the pooled vector instances rather than allocating new ones.
+		IrisFunctions.beginVectorScope();
+		try {
+			trivialTest(VectorType.VEC2, "(vec2(1.0, 2.0) + vec2(3.0, 4.0)) + (vec2(10.0, 20.0) + vec2(30.0, 40.0))", result -> {
+				Assertions.assertSame(firstResult[0], result.objectReturn);
+				Assertions.assertEquals(new Vector2f(44.0f, 66.0f), result.objectReturn);
+			});
+		} finally {
+			IrisFunctions.endVectorScope();
+		}
 	}
 
 	@Test

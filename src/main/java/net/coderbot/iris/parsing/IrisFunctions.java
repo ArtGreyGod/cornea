@@ -6,7 +6,9 @@ import kroppeb.stareval.function.TypedFunction.Parameter;
 import net.coderbot.iris.vendored.joml.*;
 
 import java.lang.Math;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -1085,6 +1087,79 @@ public class IrisFunctions {
 		void accept(T t, U u, V v, W w);
 	}
 
+	private static final class VectorPool {
+		int depth;
+		int v2Index;
+		int v3Index;
+		int v4Index;
+		final List<Vector2f> v2 = new ArrayList<>();
+		final List<Vector3f> v3 = new ArrayList<>();
+		final List<Vector4f> v4 = new ArrayList<>();
+
+		Vector2f nextV2() {
+			if (v2Index == v2.size()) {
+				v2.add(new Vector2f());
+			}
+			return v2.get(v2Index++);
+		}
+
+		Vector3f nextV3() {
+			if (v3Index == v3.size()) {
+				v3.add(new Vector3f());
+			}
+			return v3.get(v3Index++);
+		}
+
+		Vector4f nextV4() {
+			if (v4Index == v4.size()) {
+				v4.add(new Vector4f());
+			}
+			return v4.get(v4Index++);
+		}
+	}
+
+	private static final ThreadLocal<VectorPool> VECTOR_POOL = ThreadLocal.withInitial(VectorPool::new);
+
+	/** Opens a scratch-vector scope so per-frame custom uniform evaluation allocates zero temporary JOML vectors. */
+	public static void beginVectorScope() {
+		VectorPool pool = VECTOR_POOL.get();
+		if (pool.depth++ == 0) {
+			pool.v2Index = 0;
+			pool.v3Index = 0;
+			pool.v4Index = 0;
+		}
+	}
+
+	public static void endVectorScope() {
+		VectorPool pool = VECTOR_POOL.get();
+		if (pool.depth > 0) {
+			pool.depth--;
+			if (pool.depth == 0) {
+				pool.v2Index = 0;
+				pool.v3Index = 0;
+				pool.v4Index = 0;
+			}
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> T allocVector(VectorType.JOMLVector<T> type) {
+		VectorPool pool = VECTOR_POOL.get();
+		if (pool.depth == 0) {
+			return type.create();
+		}
+		if (type == VectorType.VEC2) {
+			return (T) pool.nextV2();
+		}
+		if (type == VectorType.VEC3) {
+			return (T) pool.nextV3();
+		}
+		if (type == VectorType.VEC4) {
+			return (T) pool.nextV4();
+		}
+		return type.create();
+	}
+
 	static <T> void addUnaryOpJOML(String name, VectorType.JOMLVector<T> type, BiConsumer<T, T> function) {
 		builder.add(name, new AbstractTypedFunction(
 				type,
@@ -1095,7 +1170,7 @@ public class IrisFunctions {
 			public void evaluateTo(Expression[] params, FunctionContext context, FunctionReturn functionReturn) {
 				params[0].evaluateTo(context, functionReturn);
 				T a = (T) functionReturn.objectReturn;
-				T result = type.create();
+				T result = allocVector(type);
 
 				function.accept(a, result);
 				functionReturn.objectReturn = result;
@@ -1116,7 +1191,7 @@ public class IrisFunctions {
 
 				params[1].evaluateTo(context, functionReturn);
 				T b = (T) functionReturn.objectReturn;
-				T result = type.create();
+				T result = allocVector(type);
 
 				function.accept(a, b, result);
 				functionReturn.objectReturn = result;
@@ -1140,7 +1215,7 @@ public class IrisFunctions {
 
 				params[2].evaluateTo(context, functionReturn);
 				T c = (T) functionReturn.objectReturn;
-				T result = type.create();
+				T result = allocVector(type);
 
 				function.accept(a, b, c, result);
 				functionReturn.objectReturn = result;

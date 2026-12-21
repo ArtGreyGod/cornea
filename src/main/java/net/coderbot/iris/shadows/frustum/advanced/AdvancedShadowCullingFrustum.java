@@ -59,7 +59,11 @@ public class AdvancedShadowCullingFrustum extends Frustum {
 	 * </ul>
 	 * </p>
 	 */
-	private final Vector4f[] planes = new Vector4f[MAX_CLIPPING_PLANES];
+	private final float[] px = new float[MAX_CLIPPING_PLANES];
+	private final float[] py = new float[MAX_CLIPPING_PLANES];
+	private final float[] pz = new float[MAX_CLIPPING_PLANES];
+	private final float[] pw = new float[MAX_CLIPPING_PLANES];
+	private final float[] threshold = new float[MAX_CLIPPING_PLANES];
 	private int planeCount = 0;
 
 	// The center coordinates of this frustum.
@@ -85,8 +89,12 @@ public class AdvancedShadowCullingFrustum extends Frustum {
 	}
 
 	private void addPlane(Vector4f plane) {
-		planes[planeCount] = plane;
-		planeCount += 1;
+		int i = planeCount++;
+		px[i] = plane.x();
+		py[i] = plane.y();
+		pz[i] = plane.z();
+		pw[i] = plane.w();
+		threshold[i] = -plane.w();
 	}
 
 	/**
@@ -276,6 +284,13 @@ public class AdvancedShadowCullingFrustum extends Frustum {
 		this.x = cameraX;
 		this.y = cameraY;
 		this.z = cameraZ;
+
+		float fx = (float) cameraX;
+		float fy = (float) cameraY;
+		float fz = (float) cameraZ;
+		for (int i = 0; i < planeCount; ++i) {
+			threshold[i] = (px[i] * fx + py[i] * fy + pz[i] * fz) - pw[i];
+		}
 	}
 
 	@Override
@@ -304,69 +319,32 @@ public class AdvancedShadowCullingFrustum extends Frustum {
 	}
 
 	protected boolean isVisible(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
-		float f = (float)(minX - this.x);
-		float g = (float)(minY - this.y);
-		float h = (float)(minZ - this.z);
-		float i = (float)(maxX - this.x);
-		float j = (float)(maxY - this.y);
-		float k = (float)(maxZ - this.z);
-		return this.checkCornerVisibility(f, g, h, i, j, k) != 0;
+		return this.checkCornerVisibility((float) minX, (float) minY, (float) minZ, (float) maxX, (float) maxY, (float) maxZ) != 0;
 	}
 
 
 	/**
-	 * Checks corner visibility.
-	 * @param minX Minimum X value of the AABB.
-	 * @param minY Minimum Y value of the AABB.
-	 * @param minZ Minimum Z value of the AABB.
-	 * @param maxX Maximum X value of the AABB.
-	 * @param maxY Maximum Y value of the AABB.
-	 * @param maxZ Maximum Z value of the AABB.
-	 * @return 0 if nothing is visible, 1 if everything is visible, 2 if only some corners are visible.
+	 * Checks corner visibility using camera-shifted thresholds set in {@link #prepare}.
+	 * @param minX Minimum X value of the AABB (world coordinates).
+	 * @param minY Minimum Y value of the AABB (world coordinates).
+	 * @param minZ Minimum Z value of the AABB (world coordinates).
+	 * @param maxX Maximum X value of the AABB (world coordinates).
+	 * @param maxY Maximum Y value of the AABB (world coordinates).
+	 * @param maxZ Maximum Z value of the AABB (world coordinates).
+	 * @return 0 if nothing is visible, 2 otherwise.
 	 */
 	protected int checkCornerVisibility(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
-		boolean inside = true;
-		float outsideBoundX;
-		float outsideBoundY;
-		float outsideBoundZ;
-		float insideBoundX;
-		float insideBoundY;
-		float insideBoundZ;
-
 		for (int i = 0; i < planeCount; ++i) {
-			Vector4f plane = this.planes[i];
+			float a = px[i];
+			float b = py[i];
+			float c = pz[i];
+			float outsideBoundX = a < 0 ? minX : maxX;
+			float outsideBoundY = b < 0 ? minY : maxY;
+			float outsideBoundZ = c < 0 ? minZ : maxZ;
 
-			// Check if plane is inside or intersecting.
-			// This is ported from JOML's FrustumIntersection.
-
-			if (plane.x() < 0) {
-				outsideBoundX = minX;
-				insideBoundX = maxX;
-			} else {
-				outsideBoundX = maxX;
-				insideBoundX = minX;
-			}
-
-			if (plane.y() < 0) {
-				outsideBoundY = minY;
-				insideBoundY = maxY;
-			} else {
-				outsideBoundY = maxY;
-				insideBoundY = minY;
-			}
-
-			if (plane.z() < 0) {
-				outsideBoundZ = minZ;
-				insideBoundZ = maxZ;
-			} else {
-				outsideBoundZ = maxZ;
-				insideBoundZ = minZ;
-			}
-
-			if (Math.fma(plane.x(), outsideBoundX, Math.fma(plane.y(), outsideBoundY, plane.z() * outsideBoundZ)) < -plane.w()) {
+			if (a * outsideBoundX + b * outsideBoundY + c * outsideBoundZ < threshold[i]) {
 				return 0;
 			}
-			inside &= Math.fma(plane.x(), insideBoundX, Math.fma(plane.y(), insideBoundY, plane.z() * insideBoundZ)) >= -plane.w();
 		}
 
 		return 2;

@@ -58,6 +58,10 @@ public interface WorldRenderingPipeline {
 	boolean shouldDisableFrustumCulling();
 	boolean shouldDisableOcclusionCulling();
 	boolean skipAllRendering();
+
+	default boolean needsEntityTangents() {
+		return true;
+	}
 	CloudSetting getCloudSetting();
 	boolean shouldRenderUnderwaterOverlay();
 	boolean shouldRenderVignette();

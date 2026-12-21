@@ -1,5 +1,6 @@
 package net.coderbot.iris.mixin;
 
+import dev.cornea.glcore.gl.GlCoreContext;
 import net.coderbot.iris.gl.BooleanStateExtended;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Final;
@@ -31,6 +32,7 @@ public class MixinBooleanState implements BooleanStateExtended {
 			} else {
 				GL11.glDisable(this.state);
 			}
+			GlCoreContext.get().state().setCoreCapability(this.state, enable);
 		}
 	}
 

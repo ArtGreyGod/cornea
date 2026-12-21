@@ -1,7 +1,8 @@
 package net.coderbot.iris.compat.sodium.impl.shader_overrides;
 
 public enum IrisTerrainPass {
-	SHADOW("shadow"),
+	SHADOW_SOLID("shadow"),
+	SHADOW_CUTOUT("shadow"),
 	GBUFFER_SOLID("gbuffers_terrain"),
 	GBUFFER_CUTOUT("gbuffers_terrain_cutout"),
 	GBUFFER_TRANSLUCENT("gbuffers_water");

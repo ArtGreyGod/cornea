@@ -101,8 +101,11 @@ public class CoreProfileTransformerTest {
 	void replacesMatrixVariants() {
 		String result = compositeFragment("#version 120\nvoid main() { gl_FragColor = gl_ProjectionMatrixInverse"
 				+ " * gl_ModelViewMatrixTranspose * vec4(1.0); }");
-		assertContains(result, "inverse(iris_ffProjectionMatrix)");
-		assertContains(result, "transpose(iris_ffModelViewMatrix)");
+		assertContains(result, "uniform mat4 iris_ffProjectionMatrixInverse;");
+		assertContains(result, "uniform mat4 iris_ffModelViewMatrixTranspose;");
+		assertContains(result, "iris_ffProjectionMatrixInverse*iris_ffModelViewMatrixTranspose");
+		assertLacks(result, "inverse(");
+		assertLacks(result, "transpose(");
 	}
 
 	@Test
@@ -200,6 +203,27 @@ public class CoreProfileTransformerTest {
 	}
 
 	@Test
+	void skipsAlphaTestWhenDynamicAlphaTestDisabledOrOverrideOff() {
+		String disabled = normalize(TransformPatcher.patchSodiumTerrain(VERTEX, null, null, null, FRAGMENT, NO_TEXTURES, null, false)
+				.get(PatchShaderType.FRAGMENT));
+		assertLacks(disabled, "iris_ffAlphaTest");
+		assertLacks(disabled, "discard;");
+
+		String off = normalize(TransformPatcher.patchSodiumTerrain(VERTEX, null, null, null, FRAGMENT, NO_TEXTURES,
+				net.coderbot.iris.gl.blending.AlphaTestOverride.OFF, true).get(PatchShaderType.FRAGMENT));
+		assertLacks(off, "iris_ffAlphaTest");
+		assertLacks(off, "discard;");
+
+		String folded = normalize(TransformPatcher.patchSodiumTerrain(VERTEX, null, null, null, FRAGMENT, NO_TEXTURES,
+				new net.coderbot.iris.gl.blending.AlphaTestOverride(
+						new net.coderbot.iris.gl.blending.AlphaTest(net.coderbot.iris.gl.blending.AlphaTestFunction.GREATER, 0.1f)), true)
+				.get(PatchShaderType.FRAGMENT));
+		assertLacks(folded, "iris_ffAlphaTestFunc");
+		assertContains(folded, "!(iris_alpha > 0.1f)");
+		assertContains(folded, "discard;");
+	}
+
+	@Test
 	void linksBuiltinVaryingsAcrossStages() {
 		Map<PatchShaderType, String> result = TransformPatcher.patchAttributes(
 				"#version 120\nvoid main() { gl_Position = ftransform(); gl_FrontColor = gl_Color; gl_TexCoord[0] = gl_MultiTexCoord0; }",
@@ -211,8 +235,9 @@ public class CoreProfileTransformerTest {
 
 		assertContains(vertex, "out vec4 iris_ffFrontColor;");
 		assertContains(fragment, "in vec4 iris_ffFrontColor;");
-		assertContains(vertex, "out vec4 iris_ffTexCoord[8];");
-		assertContains(fragment, "in vec4 iris_ffTexCoord[8];");
+		assertContains(vertex, "out vec4 iris_ffTexCoord0;");
+		assertContains(fragment, "in vec4 iris_ffTexCoord0;");
+		assertLacks(vertex, "iris_ffTexCoord[8]");
 		// Only the fragment shader uses this one, but core GL still requires the previous stage to write it.
 		assertContains(vertex, "out float iris_ffFogFragCoord;");
 		assertContains(vertex, "iris_ffFogFragCoord=0.0");

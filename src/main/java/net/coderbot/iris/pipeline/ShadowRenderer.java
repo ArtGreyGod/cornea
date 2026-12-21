@@ -100,6 +100,12 @@ public class ShadowRenderer {
 	private final CustomUniforms customUniforms;
 	private final boolean separateHardwareSamplers;
 
+	private final List<BlockEntity> visibleBlockEntitiesCache = new ArrayList<>();
+	private final List<Entity> renderedEntitiesCache = new ArrayList<>(32);
+	private final PoseStack shadowModelView = new PoseStack();
+	private final Matrix4f shadowProjectionMatrix = new Matrix4f();
+	private final net.coderbot.iris.vendored.joml.Vector3f shadowLightVector = new net.coderbot.iris.vendored.joml.Vector3f();
+
 	public ShadowRenderer(ProgramSource shadow, PackDirectives directives,
 						  ShadowRenderTargets shadowRenderTargets, CustomUniforms customUniforms, boolean separateHardwareSamplers) {
 
@@ -333,17 +339,15 @@ public class ShadowRenderer {
 
 			Vector4f shadowLightPosition = new CelestialUniforms(sunPathRotation).getShadowLightPositionInWorldSpace();
 
-			net.coderbot.iris.vendored.joml.Vector3f shadowLightVectorFromOrigin =
-				new net.coderbot.iris.vendored.joml.Vector3f(shadowLightPosition.x(), shadowLightPosition.y(), shadowLightPosition.z());
-
-			shadowLightVectorFromOrigin.normalize();
+			shadowLightVector.set(shadowLightPosition.x(), shadowLightPosition.y(), shadowLightPosition.z());
+			shadowLightVector.normalize();
 
 			if (isReversed) {
 				return holder.setInfo(new ReversedAdvancedShadowCullingFrustum(((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferModelView()).convertToJOML(),
-					((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferProjection()).convertToJOML(), shadowLightVectorFromOrigin, boxCuller, new BoxCuller(halfPlaneLength * renderMultiplier)), distanceInfo, cullingInfo);
+					((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferProjection()).convertToJOML(), shadowLightVector, boxCuller, new BoxCuller(halfPlaneLength * renderMultiplier)), distanceInfo, cullingInfo);
 			} else {
 				return holder.setInfo(new AdvancedShadowCullingFrustum(((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferModelView()).convertToJOML(),
-					((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferProjection()).convertToJOML(), shadowLightVectorFromOrigin, boxCuller), distanceInfo, cullingInfo);
+					((Matrix4fAccess) (Object) CapturedRenderingState.INSTANCE.getGbufferProjection()).convertToJOML(), shadowLightVector, boxCuller), distanceInfo, cullingInfo);
 			}
 		}
 
@@ -373,6 +377,9 @@ public class ShadowRenderer {
 	}
 
 	private void copyPreTranslucentDepth() {
+		if (!targets.usesPreTranslucentDepth()) {
+			return;
+		}
 		profiler.popPush("translucent depth copy");
 
 		targets.copyPreTranslucentDepth();
@@ -385,7 +392,8 @@ public class ShadowRenderer {
 
 		profiler.push("cull");
 
-		List<Entity> renderedEntities = new ArrayList<>(32);
+		List<Entity> renderedEntities = this.renderedEntitiesCache;
+		renderedEntities.clear();
 
 		// TODO: I'm sure that this can be improved / optimized.
 		for (Entity entity : getLevel().entitiesForRendering()) {
@@ -407,6 +415,7 @@ public class ShadowRenderer {
 			levelRenderer.invokeRenderEntity(entity, cameraX, cameraY, cameraZ, tickDelta, modelView, bufferSource);
 			shadowEntities++;
 		}
+		renderedEntities.clear();
 
 		renderedShadowEntities = shadowEntities;
 
@@ -501,10 +510,16 @@ public class ShadowRenderer {
 		RenderBuffers playerBuffers = levelRenderer.getRenderBuffers();
 		levelRenderer.setRenderBuffers(buffers);
 
-		visibleBlockEntities = new ArrayList<>();
+		visibleBlockEntities = this.visibleBlockEntitiesCache;
+		visibleBlockEntities.clear();
 
 		// Create our camera
-		PoseStack modelView = createShadowModelView(this.sunPathRotation, this.intervalSize);
+		PoseStack modelView = this.shadowModelView;
+		modelView.last().pose().setIdentity();
+		modelView.last().normal().setIdentity();
+		Vector3d shadowCamPos = CameraUniforms.getUnshiftedCameraPosition();
+		ShadowMatrices.createModelViewMatrix(modelView, getShadowAngle(), this.intervalSize, this.sunPathRotation,
+				shadowCamPos.x, shadowCamPos.y, shadowCamPos.z);
 		MODELVIEW = modelView.last().pose().copy();
 		float[] projMatrix;
 		if (this.fov != null) {
@@ -514,7 +529,7 @@ public class ShadowRenderer {
 			projMatrix = ShadowMatrices.createOrthoMatrix(shadowDirectives, halfPlaneLength);
 		}
 
-		PROJECTION = new Matrix4f();
+		PROJECTION = this.shadowProjectionMatrix;
 		((Matrix4fAccess) (Object) PROJECTION).copyFromArray(projMatrix);
 
 		profiler.push("terrain_setup");

@@ -39,6 +39,7 @@ public class IrisRenderSystem {
 	private static DSAAccess dsaState;
 	private static boolean hasMultibind;
 	private static boolean supportsCompute;
+	private static int pendingBarrierBits;
 	private static int[] samplers;
 
 	public static void initRenderer() {
@@ -314,6 +315,21 @@ public class IrisRenderSystem {
 	public static void memoryBarrier(int barriers) {
 		if (supportsCompute) {
 			GL45C.glMemoryBarrier(barriers);
+			pendingBarrierBits &= ~barriers;
+		}
+	}
+
+	public static void markBarrierNeeded(int barriers) {
+		if (supportsCompute) {
+			pendingBarrierBits |= barriers;
+		}
+	}
+
+	public static void flushPendingBarrier() {
+		int bits = pendingBarrierBits;
+		if (bits != 0) {
+			pendingBarrierBits = 0;
+			GL45C.glMemoryBarrier(bits);
 		}
 	}
 
@@ -324,12 +340,14 @@ public class IrisRenderSystem {
 	public static void disableBufferBlend(int buffer) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
 		GL30C.glDisablei(GL30C.GL_BLEND, buffer);
+		GlCoreContext.get().state().setCoreCapabilityUnknown(GL11C.GL_BLEND);
 		((BooleanStateExtended) GlStateManagerAccessor.getBLEND().mode).setUnknownState();
 	}
 
 	public static void enableBufferBlend(int buffer) {
 		RenderSystem.assertThread(RenderSystem::isOnRenderThreadOrInit);
 		GL30C.glEnablei(GL30C.GL_BLEND, buffer);
+		GlCoreContext.get().state().setCoreCapabilityUnknown(GL11C.GL_BLEND);
 		((BooleanStateExtended) GlStateManagerAccessor.getBLEND().mode).setUnknownState();
 	}
 
@@ -352,6 +370,10 @@ public class IrisRenderSystem {
 
 	public static void bindTextureToUnit(int target, int unit, int texture) {
 		dsaState.bindTextureToUnit(target, unit, texture);
+	}
+
+	public static void bindTextureToUnitNoRestore(int target, int unit, int texture) {
+		dsaState.bindTextureToUnitNoRestore(target, unit, texture);
 	}
 
 	// These functions are deprecated; cornea-glcore emulates the matrix stacks they use.
@@ -473,6 +495,8 @@ public class IrisRenderSystem {
 
 		void bindTextureToUnit(int target, int unit, int texture);
 
+		void bindTextureToUnitNoRestore(int target, int unit, int texture);
+
 		int bufferStorage(int target, float[] data, int usage);
 
 		void blitFramebuffer(int source, int dest, int offsetX, int offsetY, int width, int height, int offsetX2, int offsetY2, int width2, int height2, int bufferChoice, int filter);
@@ -531,6 +555,9 @@ public class IrisRenderSystem {
 
 		@Override
 		public void bindTextureToUnit(int target, int unit, int texture) {
+			if (target == GL11C.GL_TEXTURE_2D && GlCoreContext.get().state().glCachedBoundTextures2D[unit] == texture) {
+				return;
+			}
 			if (texture == 0) {
 				super.bindTextureToUnit(target, unit, texture);
 			} else {
@@ -542,6 +569,11 @@ public class IrisRenderSystem {
 					GlCoreContext.get().state().glCachedBoundTextures2D[unit] = texture;
 				}
 			}
+		}
+
+		@Override
+		public void bindTextureToUnitNoRestore(int target, int unit, int texture) {
+			bindTextureToUnit(target, unit, texture);
 		}
 
 		@Override
@@ -625,10 +657,22 @@ public class IrisRenderSystem {
 
 		@Override
 		public void bindTextureToUnit(int target, int unit, int texture) {
+			if (target == GL11C.GL_TEXTURE_2D && GlCoreContext.get().state().glCachedBoundTextures2D[unit] == texture) {
+				return;
+			}
 			int activeTexture = GL30C.GL_TEXTURE0 + GlStateManagerAccessor.getActiveTexture();
 			GlStateManager._activeTexture(GL30C.GL_TEXTURE0 + unit);
 			bindTextureForSetup(target, texture);
 			GlStateManager._activeTexture(activeTexture);
+		}
+
+		@Override
+		public void bindTextureToUnitNoRestore(int target, int unit, int texture) {
+			if (target == GL11C.GL_TEXTURE_2D && GlCoreContext.get().state().glCachedBoundTextures2D[unit] == texture) {
+				return;
+			}
+			GlStateManager._activeTexture(GL30C.GL_TEXTURE0 + unit);
+			bindTextureForSetup(target, texture);
 		}
 
 		@Override

@@ -24,6 +24,7 @@ import io.github.douira.glsl_transformer.cst.token_filter.TokenChannel;
 import io.github.douira.glsl_transformer.cst.token_filter.TokenFilter;
 import io.github.douira.glsl_transformer.util.LRUCache;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import net.coderbot.iris.gl.blending.AlphaTestOverride;
 import net.coderbot.iris.gl.texture.TextureType;
 import net.coderbot.iris.helpers.Tri;
 import net.coderbot.iris.shaderpack.texture.TextureStage;
@@ -238,11 +239,19 @@ public class TransformPatcher {
 	}
 
 	public static Map<PatchShaderType, String> patchAttributes(String vertex, String geometry, String tessControl, String tessEval, String fragment, InputAvailability inputs, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
-		return transform(vertex, geometry, tessControl, tessEval, fragment, new AttributeParameters(Patch.ATTRIBUTES, geometry != null, tessEval != null, inputs, textureMap));
+		return patchAttributes(vertex, geometry, tessControl, tessEval, fragment, inputs, textureMap, null, true);
+	}
+
+	public static Map<PatchShaderType, String> patchAttributes(String vertex, String geometry, String tessControl, String tessEval, String fragment, InputAvailability inputs, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, AlphaTestOverride alphaTestOverride, boolean allowDynamicAlphaTest) {
+		return transform(vertex, geometry, tessControl, tessEval, fragment, new AttributeParameters(Patch.ATTRIBUTES, geometry != null, tessEval != null, inputs, textureMap, alphaTestOverride, allowDynamicAlphaTest));
 	}
 
 	public static Map<PatchShaderType, String> patchSodiumTerrain(String vertex, String geometry, String tessControl, String tessEval, String fragment, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {
-		return transform(vertex, geometry, tessControl, tessEval, fragment, new Parameters(Patch.SODIUM_TERRAIN, TextureStage.GBUFFERS_AND_SHADOW, textureMap));
+		return patchSodiumTerrain(vertex, geometry, tessControl, tessEval, fragment, textureMap, null, true);
+	}
+
+	public static Map<PatchShaderType, String> patchSodiumTerrain(String vertex, String geometry, String tessControl, String tessEval, String fragment, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, AlphaTestOverride alphaTestOverride, boolean allowDynamicAlphaTest) {
+		return transform(vertex, geometry, tessControl, tessEval, fragment, new Parameters(Patch.SODIUM_TERRAIN, TextureStage.GBUFFERS_AND_SHADOW, textureMap, alphaTestOverride, allowDynamicAlphaTest));
 	}
 
 	public static Map<PatchShaderType, String> patchComposite(String vertex, String geometry, String fragment, TextureStage stage, Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap) {

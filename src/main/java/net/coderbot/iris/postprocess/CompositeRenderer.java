@@ -224,6 +224,9 @@ public class CompositeRenderer {
 	}
 
 	public void renderAll() {
+		// Gbuffers/translucents render between composite stages, so cached mipmaps from an earlier stage may be stale.
+		renderTargets.invalidateAllMipmaps();
+
 		RenderSystem.disableBlend();
 		RenderSystem.disableAlphaTest();
 
@@ -242,10 +245,12 @@ public class CompositeRenderer {
 			}
 
 			if (ranCompute) {
-				IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+				renderTargets.invalidateAllMipmaps();
 			}
 
-			Program.unbind();
+			if (ranCompute || renderPass instanceof ComputeOnlyPass) {
+				Program.unbind();
+			}
 
 			if (renderPass instanceof ComputeOnlyPass) {
 				continue;
@@ -255,7 +260,7 @@ public class CompositeRenderer {
 				RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
 
 				for (int index : renderPass.mipmappedBuffers) {
-					setupMipmapping(CompositeRenderer.this.renderTargets.get(index), renderPass.stageReadsFromAlt.contains(index));
+					setupMipmapping(renderTargets, index, renderPass.stageReadsFromAlt.contains(index));
 				}
 			}
 
@@ -278,6 +283,15 @@ public class CompositeRenderer {
 
 			FullScreenQuadRenderer.INSTANCE.renderQuad();
 
+			if (renderPass.program.getActiveImages() > 0) {
+				renderTargets.invalidateAllMipmaps();
+			} else {
+				for (int buf : renderPass.drawBuffers) {
+					boolean writesToMain = renderPass.stageReadsFromAlt.contains(buf);
+					renderTargets.invalidateMipmap(buf, !writesToMain);
+				}
+			}
+
 			BlendModeOverride.restore();
 		}
 
@@ -290,41 +304,29 @@ public class CompositeRenderer {
 		ProgramSamplers.clearActiveSamplers();
 		GlStateManager._glUseProgram(0);
 
-		// NB: Unbinding all of these textures is necessary for proper shaderpack reloading.
-		for (int i = 0; i < SamplerLimits.get().getMaxTextureUnits(); i++) {
-			// Unbind all textures that we may have used.
-			// NB: This is necessary for shader pack reloading to work propely
-			RenderSystem.activeTexture(GL15C.GL_TEXTURE0 + i);
-			RenderSystem.bindTexture(0);
-		}
-
 		RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
 	}
 
-	private static void setupMipmapping(net.coderbot.iris.rendertarget.RenderTarget target, boolean readFromAlt) {
+	private static void setupMipmapping(RenderTargets renderTargets, int index, boolean readFromAlt) {
+		net.coderbot.iris.rendertarget.RenderTarget target = renderTargets.get(index);
 		if (target == null) return;
 
 		int texture = readFromAlt ? target.getAltTexture() : target.getMainTexture();
 
-		// TODO: Only generate the mipmap if a valid mipmap hasn't been generated or if we've written to the buffer
-		// (since the last mipmap was generated)
-		//
-		// NB: We leave mipmapping enabled even if the buffer is written to again, this appears to match the
-		// behavior of ShadersMod/OptiFine, however I'm not sure if it's desired behavior. It's possible that a
-		// program could use mipmapped sampling with a stale mipmap, which probably isn't great. However, the
-		// sampling mode is always reset between frames, so this only persists after the first program to use
-		// mipmapping on this buffer.
-		//
-		// Also note that this only applies to one of the two buffers in a render target buffer pair - making it
-		// unlikely that this issue occurs in practice with most shader packs.
-		IrisRenderSystem.generateMipmaps(texture, GL20C.GL_TEXTURE_2D);
-
-		int filter = GL20C.GL_LINEAR_MIPMAP_LINEAR;
-		if (target.getInternalFormat().getPixelFormat().isInteger()) {
-			filter = GL20C.GL_NEAREST_MIPMAP_NEAREST;
+		if (renderTargets.needsMipmap(index, readFromAlt)) {
+			IrisRenderSystem.generateMipmaps(texture, GL20C.GL_TEXTURE_2D);
+			renderTargets.markMipmapValid(index, readFromAlt);
 		}
 
-		IrisRenderSystem.texParameteri(texture, GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
+		if (!renderTargets.isMipmapFilterActive(index, readFromAlt)) {
+			int filter = GL20C.GL_LINEAR_MIPMAP_LINEAR;
+			if (target.getInternalFormat().getPixelFormat().isInteger()) {
+				filter = GL20C.GL_NEAREST_MIPMAP_NEAREST;
+			}
+
+			IrisRenderSystem.texParameteri(texture, GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
+			renderTargets.markMipmapFilterActive(index, readFromAlt);
+		}
 	}
 
 	// TODO: Don't just copy this from DeferredWorldRenderingPipeline

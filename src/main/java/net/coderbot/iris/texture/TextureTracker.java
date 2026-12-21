@@ -1,5 +1,6 @@
 package net.coderbot.iris.texture;
 
+import dev.cornea.glcore.gl.GlCoreContext;
 import com.mojang.blaze3d.platform.GlStateManager;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -8,6 +9,7 @@ import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.state.StateUpdateNotifiers;
 import net.coderbot.iris.gl.texture.TextureType;
 import net.coderbot.iris.mixin.GlStateManagerAccessor;
+import net.coderbot.iris.pipeline.DeferredWorldRenderingPipeline;
 import net.coderbot.iris.pipeline.WorldRenderingPipeline;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.jetbrains.annotations.Nullable;
@@ -43,16 +45,21 @@ public class TextureTracker {
 			return;
 		}
 		if (GlStateManagerAccessor.getActiveTexture() == 0) {
+			WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+			if (bindTextureListener == null && !(pipeline instanceof DeferredWorldRenderingPipeline)) {
+				return;
+			}
 			lockBindCallback = true;
 			if (bindTextureListener != null) {
 				bindTextureListener.run();
 			}
-			WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
 			if (pipeline != null) {
 				pipeline.onBindTexture(id);
 			}
-			// Reset texture state
-			IrisRenderSystem.bindTextureToUnit(TextureType.TEXTURE_2D.getGlType(), 0, id);
+			// Reset texture state only if the callback changed unit 0's binding.
+			if (GlCoreContext.get().state().boundTextures2D[0] != id) {
+				IrisRenderSystem.bindTextureToUnit(TextureType.TEXTURE_2D.getGlType(), 0, id);
+			}
 			lockBindCallback = false;
 		}
 	}

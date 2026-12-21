@@ -31,6 +31,9 @@ import io.github.douira.glsl_transformer.ast.query.Root;
 import io.github.douira.glsl_transformer.ast.transform.ASTInjectionPoint;
 import io.github.douira.glsl_transformer.ast.transform.ASTParser;
 import io.github.douira.glsl_transformer.util.Type;
+import net.coderbot.iris.gl.blending.AlphaTest;
+import net.coderbot.iris.gl.blending.AlphaTestFunction;
+import net.coderbot.iris.gl.blending.AlphaTestOverride;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -154,12 +157,15 @@ public class CoreProfileTransformer {
 
 		boolean hasGeometry = trees.get(PatchShaderType.GEOMETRY) != null;
 		boolean hasTessellation = trees.get(PatchShaderType.TESS_EVAL) != null;
+		Set<Integer> compactTexCoords = (!hasGeometry && !hasTessellation && usedVaryings.contains(BUILTIN_VARYINGS[3]))
+				? collectConstantTexCoordIndices(trees.get(PatchShaderType.VERTEX), trees.get(PatchShaderType.FRAGMENT))
+				: null;
 		boolean usesEntityIds = trees.values().stream()
 				.anyMatch(tree -> Arrays.stream(ENTITY_IDS).anyMatch(name -> has(tree, name)));
 
 		trees.forEach((type, tree) -> {
 			if (tree != null) {
-				Root.indexBuildSession(tree, () -> transformStage(t, tree, tree.getRoot(), type, parameters, usedVaryings, hasGeometry, hasTessellation, usesEntityIds));
+				Root.indexBuildSession(tree, () -> transformStage(t, tree, tree.getRoot(), type, parameters, usedVaryings, compactTexCoords, hasGeometry, hasTessellation, usesEntityIds));
 			}
 		});
 	}
@@ -169,8 +175,8 @@ public class CoreProfileTransformer {
 	}
 
 	private static void transformStage(ASTParser t, TranslationUnit tree, Root root, PatchShaderType type,
-									   Parameters parameters, Set<BuiltinVarying> usedVaryings, boolean hasGeometry,
-									   boolean hasTessellation, boolean usesEntityIds) {
+									   Parameters parameters, Set<BuiltinVarying> usedVaryings, Set<Integer> compactTexCoords,
+									   boolean hasGeometry, boolean hasTessellation, boolean usesEntityIds) {
 		upgradeVersion(tree);
 		removeCoreExtensions(root);
 		renameReservedWords(root);
@@ -194,7 +200,7 @@ public class CoreProfileTransformer {
 				break;
 		}
 
-		replaceBuiltinVaryings(t, tree, root, type, usedVaryings);
+		replaceBuiltinVaryings(t, tree, root, type, usedVaryings, compactTexCoords);
 		replaceUniforms(t, tree, root);
 		declareMissingUniforms(t, tree, root);
 
@@ -546,6 +552,29 @@ public class CoreProfileTransformer {
 			return;
 		}
 
+		AlphaTestOverride override = parameters.alphaTestOverride;
+		if (override != null) {
+			AlphaTest alphaTest = override.getAlphaTest();
+			if (alphaTest == null || alphaTest.getFunction() == AlphaTestFunction.ALWAYS) {
+				return;
+			}
+			float ref = alphaTest.getReference();
+			if (Float.isFinite(ref)) {
+				String check = constantAlphaTestCheck(alphaTest.getFunction(), ref);
+				if (check != null) {
+					root.rename("main", "irisMain");
+					tree.parseAndInjectNode(t, ASTInjectionPoint.END, "void main() {"
+							+ "irisMain();"
+							+ "float iris_alpha = " + firstOutput + ".a;"
+							+ check
+							+ "}");
+					return;
+				}
+			}
+		} else if (!parameters.allowDynamicAlphaTest) {
+			return;
+		}
+
 		// main() might return early, so wrap it instead of appending to it.
 		root.rename("main", "irisMain");
 		inject(t, tree, "uniform int iris_ffAlphaTestFunc;");
@@ -563,6 +592,19 @@ public class CoreProfileTransformer {
 				+ "else if (iris_ffAlphaTestFunc == 512) { iris_pass = false; }"
 				+ "if (!iris_pass) { discard; }"
 				+ "}");
+	}
+
+	private static String constantAlphaTestCheck(AlphaTestFunction fn, float ref) {
+		switch (fn) {
+			case NEVER: return "discard;";
+			case LESS: return "if (!(iris_alpha < " + ref + ")) { discard; }";
+			case EQUAL: return "if (!(iris_alpha == " + ref + ")) { discard; }";
+			case LEQUAL: return "if (!(iris_alpha <= " + ref + ")) { discard; }";
+			case GREATER: return "if (!(iris_alpha > " + ref + ")) { discard; }";
+			case NOTEQUAL: return "if (!(iris_alpha != " + ref + ")) { discard; }";
+			case GEQUAL: return "if (!(iris_alpha >= " + ref + ")) { discard; }";
+			default: return null;
+		}
 	}
 
 	/**
@@ -656,8 +698,29 @@ public class CoreProfileTransformer {
 		return -1;
 	}
 
+	private static Set<Integer> collectConstantTexCoordIndices(TranslationUnit vertex, TranslationUnit fragment) {
+		Set<Integer> indices = new TreeSet<>();
+		for (TranslationUnit tu : new TranslationUnit[] {vertex, fragment}) {
+			if (tu == null) {
+				continue;
+			}
+			Root r = tu.getRoot();
+			for (Identifier id : snapshot(r, "gl_TexCoord")) {
+				if (id.getParent() instanceof DeclarationMember) {
+					continue;
+				}
+				int idx = constantIndex(id);
+				if (idx < 0 || idx >= 8) {
+					return null;
+				}
+				indices.add(idx);
+			}
+		}
+		return indices;
+	}
+
 	private static void replaceBuiltinVaryings(ASTParser t, TranslationUnit tree, Root root, PatchShaderType type,
-											   Set<BuiltinVarying> usedVaryings) {
+											   Set<BuiltinVarying> usedVaryings, Set<Integer> compactTexCoords) {
 		if (type != PatchShaderType.VERTEX && type != PatchShaderType.FRAGMENT) {
 			return;
 		}
@@ -676,6 +739,21 @@ public class CoreProfileTransformer {
 				}
 			}
 
+			if (varying == BUILTIN_VARYINGS[3] && compactTexCoords != null) {
+				for (Identifier identifier : snapshot(root, builtin)) {
+					int index = constantIndex(identifier);
+					identifier.getParent().getParent().replaceByAndDelete(
+							t.parseExpression(tree, "iris_ffTexCoord" + index));
+				}
+				for (int index : compactTexCoords) {
+					inject(t, tree, (vertex ? "out " : "in ") + "vec4 iris_ffTexCoord" + index + ";");
+					if (vertex) {
+						tree.prependMain(t, "iris_ffTexCoord" + index + " = vec4(0.0);");
+					}
+				}
+				continue;
+			}
+
 			root.rename(builtin, varying.name);
 			inject(t, tree, (vertex ? "out " : "in ") + varying.type + " " + varying.name + varying.arraySuffix + ";");
 			if (vertex) {
@@ -687,9 +765,9 @@ public class CoreProfileTransformer {
 	private static void replaceUniforms(ASTParser t, TranslationUnit tree, Root root) {
 		for (String matrix : new String[] {"ModelView", "Projection", "ModelViewProjection"}) {
 			String builtin = "gl_" + matrix + "Matrix";
-			root.replaceReferenceExpressions(t, builtin + "InverseTranspose", "transpose(inverse(" + builtin + "))");
-			root.replaceReferenceExpressions(t, builtin + "Inverse", "inverse(" + builtin + ")");
-			root.replaceReferenceExpressions(t, builtin + "Transpose", "transpose(" + builtin + ")");
+			replaceUniform(t, tree, root, builtin + "InverseTranspose", "mat4", "iris_ff" + matrix + "MatrixInverseTranspose", "");
+			replaceUniform(t, tree, root, builtin + "Inverse", "mat4", "iris_ff" + matrix + "MatrixInverse", "");
+			replaceUniform(t, tree, root, builtin + "Transpose", "mat4", "iris_ff" + matrix + "MatrixTranspose", "");
 			replaceUniform(t, tree, root, builtin, "mat4", "iris_ff" + matrix + "Matrix", "");
 		}
 		replaceUniform(t, tree, root, "gl_NormalMatrix", "mat3", "iris_ffNormalMatrix", "");
