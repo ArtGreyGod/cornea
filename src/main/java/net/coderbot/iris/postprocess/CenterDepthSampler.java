@@ -1,5 +1,6 @@
 package net.coderbot.iris.postprocess;
 
+import net.coderbot.iris.gl.ResourceTracker;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -37,7 +38,9 @@ public class CenterDepthSampler {
 
 	public CenterDepthSampler(IntSupplier depthSupplier, float halfLife) {
 		this.texture = GlStateManager._genTexture();
+		ResourceTracker.onCreated(() -> GlStateManager._deleteTexture(texture));
 		this.altTexture = GlStateManager._genTexture();
+		ResourceTracker.onCreated(() -> GlStateManager._deleteTexture(altTexture));
 		this.framebuffer = new GlFramebuffer();
 
 		// Fall back to a less precise format if the system doesn't support OpenGL 3

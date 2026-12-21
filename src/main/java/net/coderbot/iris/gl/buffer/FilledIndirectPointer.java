@@ -4,10 +4,10 @@ import net.coderbot.iris.shaderpack.IndirectPointer;
 import org.jetbrains.annotations.Nullable;
 
 public final class FilledIndirectPointer {
-	private final int buffer;
+	private final ShaderStorageBuffer buffer;
 	private final long offset;
 
-	private FilledIndirectPointer(int buffer, long offset) {
+	private FilledIndirectPointer(ShaderStorageBuffer buffer, long offset) {
 		this.buffer = buffer;
 		this.offset = offset;
 	}
@@ -18,11 +18,11 @@ public final class FilledIndirectPointer {
 			return null;
 		}
 
-		return new FilledIndirectPointer(holder.getBufferIndex(pointer.buffer()), pointer.offset());
+		return new FilledIndirectPointer(holder.getBuffer(pointer.buffer()), pointer.offset());
 	}
 
 	public int buffer() {
-		return buffer;
+		return buffer.getId();
 	}
 
 	public long offset() {

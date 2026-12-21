@@ -30,6 +30,7 @@ public class IrisChunkProgramOverrides {
 	private final EnumMap<IrisTerrainPass, ChunkProgram> programs = new EnumMap<>(IrisTerrainPass.class);
 
 	private int versionCounterForSodiumShaderReload = -1;
+	private SodiumTerrainPipeline compiledPipeline;
 
 	private GlShader createVertexShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
 		Optional<String> irisVertexShader;
@@ -158,38 +159,23 @@ public class IrisChunkProgramOverrides {
 
 	@Nullable
 	private ChunkProgram createShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
-		GlShader vertShader = createVertexShader(device, pass, pipeline);
-		GlShader geomShader = createGeometryShader(device, pass, pipeline);
-		GlShader tessControlShader = createTessControlShader(device, pass, pipeline);
-		GlShader tessEvalShader = createTessEvalShader(device, pass, pipeline);
-		GlShader fragShader = createFragmentShader(device, pass, pipeline);
-
-		if (vertShader == null || fragShader == null) {
-			if (vertShader != null) {
-				vertShader.delete();
-			}
-
-			if (geomShader != null) {
-				geomShader.delete();
-			}
-
-			if (tessControlShader != null) {
-				tessControlShader.delete();
-			}
-
-			if (tessEvalShader != null) {
-				tessEvalShader.delete();
-			}
-
-			if (fragShader != null) {
-				fragShader.delete();
-			}
-
-			// TODO: Partial shader programs?
-			return null;
-		}
-
+		GlShader vertShader = null;
+		GlShader geomShader = null;
+		GlShader tessControlShader = null;
+		GlShader tessEvalShader = null;
+		GlShader fragShader = null;
 		try {
+			vertShader = createVertexShader(device, pass, pipeline);
+			geomShader = createGeometryShader(device, pass, pipeline);
+			tessControlShader = createTessControlShader(device, pass, pipeline);
+			tessEvalShader = createTessEvalShader(device, pass, pipeline);
+			fragShader = createFragmentShader(device, pass, pipeline);
+
+			if (vertShader == null || fragShader == null) {
+				return null;
+			}
+
+			boolean usesTessellation = tessEvalShader != null;
 			GlProgram.Builder builder = GlProgram.builder(new ResourceLocation("pupil", "chunk_shader_for_"
 					+ pass.getName()));
 
@@ -231,12 +217,14 @@ public class IrisChunkProgramOverrides {
 
 						ChunkProgram chunkProgram = new IrisChunkProgram(device, program, name, uniforms, pipeline.getCustomUniforms(), samplers, images);
 						// After the constructor, which forgets everything that was known about this OpenGL name.
-						GlCoreContext.get().setUsesTessellation(name, tessEvalShader != null);
+						GlCoreContext.get().setUsesTessellation(name, usesTessellation);
 
 						return chunkProgram;
 					});
 		} finally {
-			vertShader.delete();
+			if (vertShader != null) {
+				vertShader.delete();
+			}
 			if (geomShader != null) {
 				geomShader.delete();
 			}
@@ -246,23 +234,28 @@ public class IrisChunkProgramOverrides {
 			if (tessEvalShader != null) {
 				tessEvalShader.delete();
 			}
-			fragShader.delete();
+			if (fragShader != null) {
+				fragShader.delete();
+			}
 		}
 	}
 
 	public void createShaders(SodiumTerrainPipeline sodiumTerrainPipeline, RenderDevice device) {
+		deleteShaders();
 		if (sodiumTerrainPipeline != null) {
-			for (IrisTerrainPass pass : IrisTerrainPass.values()) {
-				if (pass == IrisTerrainPass.SHADOW && !sodiumTerrainPipeline.hasShadowPass()) {
-					this.programs.put(pass, null);
-					continue;
+			try {
+				for (IrisTerrainPass pass : IrisTerrainPass.values()) {
+					if (pass != IrisTerrainPass.SHADOW || sodiumTerrainPipeline.hasShadowPass()) {
+						this.programs.put(pass, createShader(device, pass, sodiumTerrainPipeline));
+					}
 				}
-
-				this.programs.put(pass, createShader(device, pass, sodiumTerrainPipeline));
+			} catch (RuntimeException | Error failure) {
+				deleteShaders();
+				throw failure;
 			}
-		} else {
-			this.programs.clear();
 		}
+		compiledPipeline = sodiumTerrainPipeline;
+		versionCounterForSodiumShaderReload = Iris.getPipelineManager().getVersionCounterForSodiumShaderReload();
 	}
 
 	@Nullable
@@ -274,9 +267,9 @@ public class IrisChunkProgramOverrides {
 			sodiumTerrainPipeline = worldRenderingPipeline.getSodiumTerrainPipeline();
 		}
 
-		if (versionCounterForSodiumShaderReload != Iris.getPipelineManager().getVersionCounterForSodiumShaderReload()) {
-			versionCounterForSodiumShaderReload = Iris.getPipelineManager().getVersionCounterForSodiumShaderReload();
-			deleteShaders();
+		// A cached dimension can become active without a global shader reload.
+		if (compiledPipeline != sodiumTerrainPipeline ||
+				versionCounterForSodiumShaderReload != Iris.getPipelineManager().getVersionCounterForSodiumShaderReload()) {
 			createShaders(sodiumTerrainPipeline, device);
 		}
 
@@ -303,5 +296,7 @@ public class IrisChunkProgramOverrides {
 		}
 
 		this.programs.clear();
+		compiledPipeline = null;
+		versionCounterForSodiumShaderReload = -1;
 	}
 }

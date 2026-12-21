@@ -1,19 +1,21 @@
 package net.coderbot.iris.gl.buffer;
 
+import net.coderbot.iris.gl.ResourceTracker;
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.coderbot.iris.gl.IrisRenderSystem;
 import org.lwjgl.opengl.GL43C;
 
-// Do not extend GlResource, this is immutable.
+// Resizing immutable storage replaces the GL name but keeps this object alive.
 public class ShaderStorageBuffer {
 	protected int id;
 	protected final int index;
 	protected final ShaderStorageInfo info;
 
-	public ShaderStorageBuffer(int index, ShaderStorageInfo info) {
-		this.id = GlStateManager._glGenBuffers();
+	public ShaderStorageBuffer(int index, ShaderStorageInfo info, int width, int height) {
 		this.index = index;
 		this.info = info;
+		allocate(width, height);
+		ResourceTracker.onCreated(this::destroy);
 	}
 
 	public final int getIndex() {
@@ -35,20 +37,31 @@ public class ShaderStorageBuffer {
 	}
 
 	public void resizeIfRelative(int width, int height) {
-		if (!info.relative()) return;
+		if (info.relative()) {
+			allocate(width, height);
+		}
+	}
 
-		IrisRenderSystem.deleteBuffers(id);
-		int newId = GlStateManager._glGenBuffers();
-		GlStateManager._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, newId);
-
-		// Calculation time
-		long newWidth = (long) (width * info.scaleX());
-		long newHeight = (long) (height * info.scaleY());
-		long finalSize = (newHeight * newWidth) * info.size();
-		IrisRenderSystem.bufferStorage(GL43C.GL_SHADER_STORAGE_BUFFER, finalSize, 0);
-		IrisRenderSystem.clearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL43C.GL_R8, 0, finalSize, GL43C.GL_RED, GL43C.GL_BYTE, new int[] {0});
-		IrisRenderSystem.bindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, index, newId);
-		id = newId;
+	private void allocate(int width, int height) {
+		long size = info.allocationSize(width, height);
+		if (size > IrisRenderSystem.getVRAM()) {
+			throw new IllegalArgumentException("SSBO " + index + " requests " + size + " bytes, exceeding available video memory");
+		}
+		int replacement = GlStateManager._glGenBuffers();
+		try {
+			GlStateManager._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, replacement);
+			IrisRenderSystem.bufferStorage(GL43C.GL_SHADER_STORAGE_BUFFER, size, 0);
+			IrisRenderSystem.clearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL43C.GL_R8, 0, size,
+				GL43C.GL_RED, GL43C.GL_BYTE, new int[] {0});
+			IrisRenderSystem.bindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, index, replacement);
+		} catch (RuntimeException e) {
+			IrisRenderSystem.deleteBuffers(replacement);
+			throw e;
+		}
+		if (id != 0) {
+			IrisRenderSystem.deleteBuffers(id);
+		}
+		id = replacement;
 	}
 
 	public int getId() {

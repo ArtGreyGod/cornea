@@ -129,8 +129,6 @@ public class CompositeRenderer {
 
 			int passWidth = 0, passHeight = 0;
 			// Flip the buffers that this shader wrote to, and set pass width and height
-			ImmutableMap<Integer, Boolean> explicitFlips = directives.getExplicitFlips();
-
 			GlFramebuffer framebuffer = renderTargets.createColorFramebuffer(flipped, drawBuffers);
 
 			for (int buffer : drawBuffers) {
@@ -140,22 +138,12 @@ public class CompositeRenderer {
 				}
 				passWidth = target.getWidth();
 				passHeight = target.getHeight();
+			}
 
-				// compare with boxed Boolean objects to avoid NPEs
-				if (explicitFlips.get(buffer) == Boolean.FALSE) {
-					continue;
-				}
-
+			for (int buffer : directives.getFlips(drawBuffers)) {
 				bufferFlipper.flip(buffer);
 				flippedAtLeastOnce.add(buffer);
 			}
-
-			explicitFlips.forEach((buffer, shouldFlip) -> {
-				if (shouldFlip) {
-					bufferFlipper.flip(buffer);
-					flippedAtLeastOnce.add(buffer);
-				}
-			});
 
 			pass.drawBuffers = directives.getDrawBuffers();
 			pass.viewWidth = passWidth;

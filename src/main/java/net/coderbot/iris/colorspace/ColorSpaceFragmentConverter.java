@@ -1,5 +1,6 @@
 package net.coderbot.iris.colorspace;
 
+import net.coderbot.iris.gl.ResourceTracker;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.coderbot.iris.gl.IrisRenderSystem;
@@ -37,7 +38,8 @@ public class ColorSpaceFragmentConverter implements ColorSpaceConverter {
 		rebuildProgram(width, height, colorSpace);
 	}
 
-	public void rebuildProgram(int width, int height, ColorSpace colorSpace) {
+	@Override
+	public void destroy() {
 		if (program != null) {
 			program.destroy();
 			program = null;
@@ -47,9 +49,17 @@ public class ColorSpaceFragmentConverter implements ColorSpaceConverter {
 			swapTexture = 0;
 		}
 
+	}
+
+	@Override
+	public void rebuildProgram(int width, int height, ColorSpace colorSpace) {
+		destroy();
 		this.width = width;
 		this.height = height;
 		this.colorSpace = colorSpace;
+		if (colorSpace == ColorSpace.SRGB) {
+			return;
+		}
 
 		String vertexSource;
 		String source;
@@ -74,6 +84,7 @@ public class ColorSpaceFragmentConverter implements ColorSpaceConverter {
 		builder.addDynamicSampler(() -> target, "readImage");
 
 		swapTexture = GlStateManager._genTexture();
+		ResourceTracker.onCreated(() -> GlStateManager._deleteTexture(swapTexture));
 		IrisRenderSystem.texImage2D(swapTexture, GL30C.GL_TEXTURE_2D, 0, GL30C.GL_RGBA8, width, height, 0, GL30C.GL_RGBA, GL30C.GL_UNSIGNED_BYTE, null);
 
 		this.framebuffer = new GlFramebuffer();

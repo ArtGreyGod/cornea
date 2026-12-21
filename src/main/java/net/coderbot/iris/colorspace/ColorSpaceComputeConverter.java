@@ -29,15 +29,24 @@ public class ColorSpaceComputeConverter implements ColorSpaceConverter {
 		rebuildProgram(width, height, colorSpace);
 	}
 
-	public void rebuildProgram(int width, int height, ColorSpace colorSpace) {
+	@Override
+	public void destroy() {
 		if (program != null) {
 			program.destroy();
 			program = null;
 		}
 
+	}
+
+	@Override
+	public void rebuildProgram(int width, int height, ColorSpace colorSpace) {
+		destroy();
 		this.width = width;
 		this.height = height;
 		this.colorSpace = colorSpace;
+		if (colorSpace == ColorSpace.SRGB) {
+			return;
+		}
 
 		String source;
 		try {

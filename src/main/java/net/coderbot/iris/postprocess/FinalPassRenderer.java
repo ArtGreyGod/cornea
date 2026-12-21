@@ -156,6 +156,11 @@ public class FinalPassRenderer {
 
 		private void destroy() {
 			this.program.destroy();
+			for (ComputeProgram compute : computes) {
+				if (compute != null) {
+					compute.destroy();
+				}
+			}
 		}
 	}
 
@@ -449,6 +454,7 @@ public class FinalPassRenderer {
 	}
 
 	public void destroy() {
+		colorHolder.destroy();
 		if (finalPass != null) {
 			finalPass.destroy();
 		}

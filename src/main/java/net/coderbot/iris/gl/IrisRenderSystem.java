@@ -282,6 +282,11 @@ public class IrisRenderSystem {
 		return GL.getCapabilities().OpenGL44 || (GL.getCapabilities().GL_ARB_shader_storage_buffer_object && GL.getCapabilities().GL_ARB_buffer_storage);
 	}
 
+	// GlImage needs glClearTexImage in addition to basic image load/store.
+	public static boolean supportsCustomImages() {
+		return supportsImageLoadStore() && GL.getCapabilities().glClearTexImage != MemoryUtil.NULL;
+	}
+
 	public static boolean supportsImageLoadStore() {
 		return GL.getCapabilities().glBindImageTexture != 0L || GL.getCapabilities().OpenGL42 || ((GL.getCapabilities().GL_ARB_shader_image_load_store || GL.getCapabilities().GL_EXT_shader_image_load_store) && GL.getCapabilities().GL_ARB_buffer_storage);
 	}

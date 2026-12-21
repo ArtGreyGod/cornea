@@ -1,5 +1,6 @@
 package net.coderbot.iris.pipeline;
 
+import net.coderbot.iris.gl.ResourceTracker;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
@@ -62,6 +63,7 @@ public class HorizonRenderer {
 		buffer.end();
 
 		this.buffer = new VertexBuffer(DefaultVertexFormat.POSITION);
+		ResourceTracker.onCreated(this.buffer::close);
 		this.buffer.bind();
 		this.buffer.upload(buffer);
 		VertexBuffer.unbind();
