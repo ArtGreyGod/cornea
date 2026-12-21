@@ -3,11 +3,20 @@ package net.coderbot.iris.shaderpack.discovery;
 import net.coderbot.iris.Iris;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.Iterator;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -19,39 +28,67 @@ public class ShaderpackDirectoryManager {
 	}
 
 	public void copyPackIntoDirectory(String name, Path source) throws IOException {
-		Path target = Iris.getShaderpacksDirectory().resolve(name);
+		Path target = root.resolve(name);
+		if (target.getFileName() == null || !name.equals(target.getFileName().toString())
+				|| name.equals(".") || name.equals("..")) {
+			throw new IOException("Invalid shader pack name: " + name);
+		}
+		Files.createDirectories(root);
+		if (Files.exists(target)) {
+			throw new FileAlreadyExistsException(target.toString());
+		}
+		if (Files.isDirectory(source) && root.toRealPath().startsWith(source.toRealPath())) {
+			throw new IOException("Cannot import a folder into itself");
+		}
 
-		// Copy the pack file into the shaderpacks folder.
-		Files.copy(source, target);
-		// Zip or other archive files will be copied without issue,
-		// however normal folders will require additional handling below.
-
-		// Manually copy the contents of the pack if it is a folder
-		if (Files.isDirectory(source)) {
-			// Use for loops instead of forEach due to createDirectory throwing an IOException
-			// which requires additional handling when used in a lambda
-
-			// Copy all sub folders, collected as a list in order to prevent issues with non-ordered sets
-			try (Stream<Path> stream = Files.walk(source)) {
-				for (Path p : stream.filter(Files::isDirectory).collect(Collectors.toList())) {
-					Path folder = source.relativize(p);
-
-					if (Files.exists(folder)) {
-						continue;
+		// Files.walk visits parents first. Roll back only entries created by this import.
+		Deque<Path> created = new ArrayDeque<>();
+		try (Stream<Path> paths = Files.walk(source)) {
+			Iterator<Path> entries = paths.iterator();
+			while (entries.hasNext()) {
+				Path entry = entries.next();
+				if (Files.isSymbolicLink(entry)) {
+					throw new IOException("Cannot import symbolic link: " + entry);
+				}
+				Path destination = target.resolve(source.relativize(entry));
+				if (Files.isDirectory(entry)) {
+					created.push(Files.createDirectory(destination));
+				} else {
+					// Register the file before writing so a failed transfer is rolled back too.
+					try (OutputStream output = Files.newOutputStream(destination, StandardOpenOption.CREATE_NEW)) {
+						created.push(destination);
+						Files.copy(entry, output);
 					}
-
-					Files.createDirectory(target.resolve(folder));
 				}
 			}
-
-			// Copy all non-folder files
-			try (Stream<Path> stream = Files.walk(source)) {
-				for (Path p : stream.filter(p -> !Files.isDirectory(p)).collect(Collectors.toSet())) {
-					Path file = source.relativize(p);
-
-					Files.copy(p, target.resolve(file));
+		} catch (IOException | UncheckedIOException failure) {
+			IOException error = failure instanceof UncheckedIOException
+				? ((UncheckedIOException) failure).getCause() : (IOException) failure;
+			for (Path entry : created) {
+				try {
+					Files.deleteIfExists(entry);
+				} catch (IOException cleanup) {
+					error.addSuppressed(cleanup);
 				}
 			}
+			throw error;
+		}
+	}
+
+	public static boolean isZip(Path pack) {
+		return pack.toString().toLowerCase(Locale.ROOT).endsWith(".zip");
+	}
+
+	public static Optional<Path> findShaderDirectory(Path root) throws IOException {
+		Path direct = root.resolve("shaders");
+		if (Files.isDirectory(direct)) {
+			return Optional.of(direct);
+		}
+		try (Stream<Path> paths = Files.walk(root)) {
+			return paths.filter(path -> !path.equals(root) && path.endsWith("shaders"))
+				.filter(Files::isDirectory).findFirst();
+		} catch (UncheckedIOException e) {
+			throw e.getCause();
 		}
 	}
 
