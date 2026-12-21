@@ -239,7 +239,7 @@ public class PackDirectives {
 			wetnessHalfLife -> this.wetnessHalfLife = wetnessHalfLife);
 
 		directives.acceptConstFloatDirective("drynessHalflife",
-			wetnessHalfLife -> this.wetnessHalfLife = wetnessHalfLife);
+			drynessHalfLife -> this.drynessHalfLife = drynessHalfLife);
 
 		directives.acceptConstFloatDirective("eyeBrightnessHalflife",
 			eyeBrightnessHalfLife -> this.eyeBrightnessHalfLife = eyeBrightnessHalfLife);

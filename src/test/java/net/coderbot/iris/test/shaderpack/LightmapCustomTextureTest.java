@@ -11,6 +11,7 @@ import java.util.Optional;
 public class LightmapCustomTextureTest {
 	@Test
 	void testLightmapCustomTexture() {
+		Assertions.assertFalse(new CustomTextureData.LightmapMarker().equals(null));
 		ShaderPack shaderPack = IrisTests.loadPackOrFail("lightmap_custom_texture");
 
 		Assertions.assertEquals(Optional.of(new CustomTextureData.LightmapMarker()), shaderPack.getCustomNoiseTexture());

@@ -31,7 +31,6 @@ import net.coderbot.iris.shaderpack.preprocessor.PropertiesPreprocessor;
 import net.coderbot.iris.shaderpack.texture.CustomTextureData;
 import net.coderbot.iris.shaderpack.texture.TextureFilteringData;
 import net.coderbot.iris.shaderpack.texture.TextureStage;
-import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -208,7 +207,7 @@ public class ShaderPack {
 				}
 				Minecraft.getInstance().setScreen(new FeatureMissingErrorScreen(Minecraft.getInstance().screen, new TranslatableComponent("iris.unsupported.pack"), component));
 			}
-			IrisApi.getInstance().getConfig().setShadersEnabledAndApply(false);
+			throw new IllegalStateException("Unsupported required shader features: " + invalidFeatureFlags);
 		}
 		List<StringPair> newEnvDefines = new ArrayList<>();
 		environmentDefines.forEach(newEnvDefines::add);

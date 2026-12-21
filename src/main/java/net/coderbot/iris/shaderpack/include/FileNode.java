@@ -69,25 +69,25 @@ public class FileNode {
 		for (int i = 0; i < lines.size(); i++) {
 			String line = lines.get(i).trim();
 
-			if (!line.startsWith("#include")) {
+			if (!line.startsWith("#include") || line.length() == 8 ||
+					(line.charAt(8) != '"' && !Character.isWhitespace(line.charAt(8)))) {
 				continue;
 			}
 
-			// Remove the "#include " part so that we just have the file path
-			String target = line.substring("#include ".length()).trim();
-
-			// Remove quotes if they're present
-			// All include directives should have quotes, but I'm not sure whether they're required to.
-			// TODO: Check if quotes are required, and don't permit mismatched quotes
-			// TODO: This shouldn't be accepted:
-			//       #include "test.glsl
-			//       #include test.glsl"
-			if (target.startsWith("\"")) {
-				target = target.substring(1);
+			String target = line.substring(8).trim();
+			if (target.isEmpty()) {
+				continue;
 			}
-
-			if (target.endsWith("\"")) {
-				target = target.substring(0, target.length() - 1);
+			if (target.startsWith("\"")) {
+				int closingQuote = target.indexOf('"', 1);
+				String trailing = target.substring(closingQuote + 1).trim();
+				if (closingQuote <= 1 || !(trailing.isEmpty() || trailing.startsWith("//") ||
+						(trailing.startsWith("/*") && trailing.endsWith("*/")))) {
+					continue;
+				}
+				target = target.substring(1, closingQuote);
+			} else if (target.indexOf('"') >= 0 || target.chars().anyMatch(Character::isWhitespace)) {
+				continue;
 			}
 
 			foundIncludes.put(i, currentDirectory.resolve(target));
