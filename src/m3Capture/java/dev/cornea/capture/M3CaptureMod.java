@@ -792,6 +792,14 @@ public final class M3CaptureMod implements ClientModInitializer {
             mc.setScreen(new ShaderPackScreen(null));
         }
 
+        // A torch emits particles randomly. Keep real flame particles in view while sampling
+        // the particle shader, even when the previous scene was in another dimension.
+        if (scene == Scene.ENTITIES && FEATURE_TEST_PACK.equals(packs[packIndex])
+                && GUIDE == null && waitTicks >= 100 && waitTicks % 4 == 0) {
+            runCommand(mc, "particle minecraft:flame " + (baseX + 0.5) + " " + (baseY + 2.25)
+                    + " " + (baseZ + 4.5) + " 0.25 0.1 0.1 0 12 force");
+        }
+
         // Rain needs time to fade in and out, dimension changes rebuild the whole pipeline.
         int minTicks = scene == Scene.RAIN || scene == Scene.ENTITIES || scene.ordinal() >= Scene.UNDERWATER.ordinal() ? 120 : 60;
         if (!lateCapture && !waitUntilChunksReady(mc, minTicks, 200) || lateCapture && ++waitTicks < 100) {
@@ -818,11 +826,17 @@ public final class M3CaptureMod implements ClientModInitializer {
         }
 
         WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+        boolean expectedShaders = !"off".equals(packs[packIndex]);
+        boolean active = pipeline instanceof net.coderbot.iris.pipeline.DeferredWorldRenderingPipeline;
+        boolean matches = active == expectedShaders && (!active || packs[packIndex].equals(Iris.getCurrentPackName()));
+        if (!matches) {
+            LOGGER.error("Capture {} used the wrong pipeline for {}", fileName, packs[packIndex]);
+        }
         sceneReports.add(String.format(Locale.ROOT,
-                "    {\"file\": \"%s\", \"pipeline\": \"%s\", \"sodiumTerrainPipeline\": %b, \"fps\": %d, \"glErrorsSoFar\": %d}",
+                "    {\"file\": \"%s\", \"pipeline\": \"%s\", \"pipelineMatchesRequest\": %b, \"sodiumTerrainPipeline\": %b, \"fps\": %d, \"glErrorsSoFar\": %d}",
                 escapeJson(fileName),
                 pipeline == null ? "none" : pipeline.getClass().getSimpleName(),
-                pipeline != null && pipeline.getSodiumTerrainPipeline() != null,
+                matches, pipeline != null && pipeline.getSodiumTerrainPipeline() != null,
                 parseLeadingFps(mc.fpsString),
                 GlCoreContext.get().getGlErrorCount()));
 
