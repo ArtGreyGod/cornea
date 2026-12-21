@@ -29,9 +29,16 @@ public class ResourceTracker {
 		created = null;
 	}
 
-	public static void destroyAll() {
+	public static void destroyAll(Throwable cause) {
 		List<Runnable> resources = created;
 		created = null;
-		resources.forEach(Runnable::run);
+		// Tear down dependants first and preserve the original shader error.
+		for (int i = resources.size() - 1; i >= 0; i--) {
+			try {
+				resources.get(i).run();
+			} catch (RuntimeException cleanupFailure) {
+				cause.addSuppressed(cleanupFailure);
+			}
+		}
 	}
 }

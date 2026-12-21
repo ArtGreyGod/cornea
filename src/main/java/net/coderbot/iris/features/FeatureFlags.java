@@ -11,7 +11,7 @@ import java.util.function.BooleanSupplier;
 public enum FeatureFlags {
 	SEPARATE_HARDWARE_SAMPLERS(() -> true, () -> true),
 	HIGHER_SHADOWCOLOR(() -> true, () -> true),
-	CUSTOM_IMAGES(() -> true, IrisRenderSystem::supportsImageLoadStore),
+	CUSTOM_IMAGES(() -> true, IrisRenderSystem::supportsCustomImages),
 	PER_BUFFER_BLENDING(() -> true, IrisRenderSystem::supportsBufferBlending),
 	COMPUTE_SHADERS(() -> true, IrisRenderSystem::supportsCompute),
 	TESSELLATION_SHADERS(() -> true, IrisRenderSystem::supportsTessellation),

@@ -1,5 +1,6 @@
 package net.coderbot.iris.pipeline;
 
+import net.coderbot.iris.gl.ResourceTracker;
 import com.mojang.blaze3d.platform.GlStateManager;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
@@ -24,6 +25,7 @@ import net.coderbot.iris.texture.pbr.PBRType;
 import net.minecraft.ResourceLocationException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.ResourceLocation;
@@ -45,7 +47,7 @@ public class CustomTextureManager {
 	 * leaks.
 	 * Make sure any textures added to this list call releaseId from the close method.
 	 */
-	private final List<AbstractTexture> ownedTextures = new ArrayList<>();
+	private final List<DynamicTexture> ownedTextures = new ArrayList<>();
 	private final List<GlTexture> ownedRawTextures = new ArrayList<>();
 
 	public CustomTextureManager(PackDirectives packDirectives,
@@ -87,6 +89,7 @@ public class CustomTextureManager {
 
 			NativeImageBackedNoiseTexture texture = new NativeImageBackedNoiseTexture(noiseTextureResolution);
 			ownedTextures.add(texture);
+			ResourceTracker.onCreated(texture::close);
 
 			return texture;
 		});
@@ -96,6 +99,7 @@ public class CustomTextureManager {
 		if (textureData instanceof CustomTextureData.PngData) {
 			NativeImageBackedCustomTexture texture = new NativeImageBackedCustomTexture((CustomTextureData.PngData) textureData);
 			ownedTextures.add(texture);
+			ResourceTracker.onCreated(texture::close);
 
 			return texture;
 		} else if (textureData instanceof CustomTextureData.LightmapMarker) {
@@ -213,7 +217,7 @@ public class CustomTextureManager {
 	}
 
 	public void destroy() {
-		ownedTextures.forEach(AbstractTexture::releaseId);
+		ownedTextures.forEach(DynamicTexture::close);
 		ownedRawTextures.forEach(GlTexture::destroy);
 	}
 }

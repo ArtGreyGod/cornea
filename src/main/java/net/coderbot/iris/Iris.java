@@ -793,20 +793,19 @@ public class Iris {
 			return new FixedFunctionWorldRenderingPipeline();
 		}
 
-		ProgramSet programs = currentPack.getProgramSet(dimensionId);
-
 		ResourceTracker.begin();
 
 		try {
+			ProgramSet programs = currentPack.getProgramSet(dimensionId);
 			WorldRenderingPipeline pipeline = new DeferredWorldRenderingPipeline(programs);
-			ResourceTracker.commit();
 			workingPackOptions.put(currentPackName, loadedPackOptions);
+			ResourceTracker.commit();
 
 			return pipeline;
 		} catch (Exception e) {
 			logger.error("Failed to create shader rendering pipeline, disabling shaders!", e);
 			Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
-			ResourceTracker.destroyAll();
+			ResourceTracker.destroyAll(e);
 			loadError = e;
 			setLoadProblem(PackLoadProblem.packFailed(currentPackName, e));
 			// TODO: This should be reverted if a dimension change causes shaders to compile again

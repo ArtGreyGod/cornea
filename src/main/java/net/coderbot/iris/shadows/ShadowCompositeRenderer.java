@@ -119,25 +119,10 @@ public class ShadowCompositeRenderer {
 
 			passes.add(pass);
 
-			ImmutableMap<Integer, Boolean> explicitFlips = directives.getExplicitFlips();
-
-			// Flip the buffers that this shader wrote to
-			for (int buffer : drawBuffers) {
-				// compare with boxed Boolean objects to avoid NPEs
-				if (explicitFlips.get(buffer) == Boolean.FALSE) {
-					continue;
-				}
-
+			for (int buffer : directives.getFlips(drawBuffers)) {
 				renderTargets.flip(buffer);
 				flippedAtLeastOnce.add(buffer);
 			}
-
-			explicitFlips.forEach((buffer, shouldFlip) -> {
-				if (shouldFlip) {
-					renderTargets.flip(buffer);
-					flippedAtLeastOnce.add(buffer);
-				}
-			});
 		}
 
 		this.passes = passes.build();

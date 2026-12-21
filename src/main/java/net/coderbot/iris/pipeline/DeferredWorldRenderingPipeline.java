@@ -1,5 +1,6 @@
 package net.coderbot.iris.pipeline;
 
+import net.coderbot.iris.gl.ResourceTracker;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.primitives.Ints;
@@ -86,7 +87,6 @@ import net.coderbot.iris.vendored.joml.Vector4f;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.network.chat.TranslatableComponent;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL15C;
@@ -139,7 +139,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private final CompositeRenderer compositeRenderer;
 	private final FinalPassRenderer finalPassRenderer;
 	private final CustomTextureManager customTextureManager;
-	private final AbstractTexture whitePixel;
+	private final NativeImageBackedSingleColorTexture whitePixel;
 	private final FrameUpdateNotifier updateNotifier;
 	private final CustomUniforms customUniforms;
 	private final CenterDepthSampler centerDepthSampler;
@@ -234,8 +234,6 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			if (IrisRenderSystem.supportsSSBO()) {
 				RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 				this.shaderStorageBufferHolder = new ShaderStorageBufferHolder(programs.getPackDirectives().getBufferObjects(), main.width, main.height);
-
-				this.shaderStorageBufferHolder.setupBuffers();
 			} else {
 				Iris.logger.fatal("Shader storage buffers/immutable buffer storage is not supported on this graphics card, however the shaderpack requested them? Let's hope it's not a problem.");
 			}
@@ -248,7 +246,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
 
 		this.customImages = new HashSet<>();
-		if (IrisRenderSystem.supportsImageLoadStore()) {
+		if (IrisRenderSystem.supportsCustomImages()) {
 			for (ImageInformation information : programs.getPack().getIrisCustomImages()) {
 				if (information.isRelative()) {
 					customImages.add(new GlImage.Relative(information.name(), information.samplerName(), information.format(), information.internalTextureFormat(), information.type(), information.clear(), information.relativeWidth(), information.relativeHeight(), mainTarget.width, mainTarget.height));
@@ -301,6 +299,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		customTextureManager = new CustomTextureManager(programs.getPackDirectives(), programs.getPack().getCustomTextureDataMap(), programs.getPack().getIrisCustomTextureDataMap(), programs.getPack().getCustomNoiseTexture());
 
 		whitePixel = new NativeImageBackedSingleColorTexture(255, 255, 255, 255);
+		ResourceTracker.onCreated(whitePixel::close);
 
 		GlStateManager._activeTexture(GL20C.GL_TEXTURE0);
 
@@ -1019,6 +1018,9 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		destroyComputes(setup);
 		destroyComputes(shadowComputes);
 		centerDepthSampler.destroy();
+		if (colorSpaceConverter != null) {
+			colorSpaceConverter.destroy();
+		}
 
 		horizonRenderer.destroy();
 
@@ -1043,7 +1045,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		customTextureManager.destroy();
 		customImages.forEach(GlImage::destroy);
 		IrisRenderSystem.unbindAllSamplers();
-		whitePixel.releaseId();
+		whitePixel.close();
 
 		if (shaderStorageBufferHolder != null) {
 			// Destroy shader storage buffer objects
@@ -1069,6 +1071,11 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	}
 
 	private void prepareRenderTargets() {
+		// Indexed bindings are global, while each dimension owns a different set of buffers.
+		if (shaderStorageBufferHolder != null) {
+			shaderStorageBufferHolder.setupBuffers();
+		}
+
 		// Make sure we're using texture unit 0 for this.
 		RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
 		Vector4f emptyClearColor = new Vector4f(1.0F);

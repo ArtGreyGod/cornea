@@ -2,7 +2,9 @@ package net.coderbot.iris.pipeline;
 
 import net.coderbot.iris.vendored.joml.Vector4f;
 
-public class ClearPassInformation {
+import java.util.Objects;
+
+public final class ClearPassInformation {
 	private final Vector4f color;
 	private final int width;
 	private final int height;
@@ -26,6 +28,11 @@ public class ClearPassInformation {
 	}
 
 	@Override
+	public int hashCode() {
+		return Objects.hash(color, width, height);
+	}
+
+	@Override
 	public boolean equals(Object obj) {
 		if (!(obj instanceof ClearPassInformation)) {
 			return false;
@@ -33,6 +40,6 @@ public class ClearPassInformation {
 
 		ClearPassInformation information = (ClearPassInformation) obj;
 
-		return information.color.equals(this.color) && information.height == this.height && information.width == this.width;
+		return Objects.equals(information.color, this.color) && information.height == this.height && information.width == this.width;
 	}
 }

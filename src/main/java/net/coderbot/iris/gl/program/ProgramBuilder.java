@@ -1,9 +1,11 @@
 package net.coderbot.iris.gl.program;
 
 import com.google.common.collect.ImmutableSet;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.cornea.glcore.gl.GlCoreContext;
 import net.coderbot.iris.gl.IrisRenderSystem;
+import net.coderbot.iris.gl.ResourceTracker;
 import net.coderbot.iris.gl.image.ImageHolder;
 import net.coderbot.iris.gl.sampler.GlSampler;
 import net.coderbot.iris.gl.sampler.SamplerHolder;
@@ -21,6 +23,7 @@ import java.util.function.IntSupplier;
 
 public class ProgramBuilder extends ProgramUniforms.Builder implements SamplerHolder, ImageHolder {
 	private final int program;
+	private boolean transferred;
 	private final ProgramSamplers.Builder samplers;
 	private final ProgramImages.Builder images;
 
@@ -28,6 +31,12 @@ public class ProgramBuilder extends ProgramUniforms.Builder implements SamplerHo
 		super(name, program);
 
 		this.program = program;
+		// Sampler or image validation can fail after linking, before a GlResource owns the ID.
+		ResourceTracker.onCreated(() -> {
+			if (!transferred) {
+				GlStateManager.glDeleteProgram(program);
+			}
+		});
 		this.samplers = ProgramSamplers.builder(program, reservedTextureUnits);
 		this.images = ProgramImages.builder(program);
 	}
@@ -91,11 +100,19 @@ public class ProgramBuilder extends ProgramUniforms.Builder implements SamplerHo
 	}
 
 	public Program build() {
-		return new Program(program, super.buildUniforms(), this.samplers.build(), this.images.build());
+		ProgramUniforms uniforms = super.buildUniforms();
+		ProgramSamplers samplerBindings = this.samplers.build();
+		ProgramImages imageBindings = this.images.build();
+		transferred = true;
+		return new Program(program, uniforms, samplerBindings, imageBindings);
 	}
 
 	public ComputeProgram buildCompute() {
-		return new ComputeProgram(program, super.buildUniforms(), this.samplers.build(), this.images.build());
+		ProgramUniforms uniforms = super.buildUniforms();
+		ProgramSamplers samplerBindings = this.samplers.build();
+		ProgramImages imageBindings = this.images.build();
+		transferred = true;
+		return new ComputeProgram(program, uniforms, samplerBindings, imageBindings);
 	}
 
 	private static GlShader buildShader(ShaderType shaderType, String name, @Nullable String source) {

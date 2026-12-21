@@ -97,6 +97,7 @@ public class ShadowRenderTargets {
 			}
 		}
 
+		mainDepth.destroy();
 		noTranslucents.destroy();
 	}
 
@@ -134,10 +135,6 @@ public class ShadowRenderTargets {
 			.setInternalFormat(settings.getFormat())
 			.setPixelFormat(settings.getFormat().getPixelFormat()).build();
 		formats[index] = settings.getFormat();
-		if (settings.getClear()) {
-			buffersToBeCleared.add(index);
-		}
-
 		if (settings.getClear()) {
 			buffersToBeCleared.add(index);
 		}
