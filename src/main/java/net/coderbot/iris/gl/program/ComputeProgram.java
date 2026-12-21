@@ -70,8 +70,9 @@ public final class ComputeProgram extends GlResource {
 	 * The program must be active, see {@link #use()}.
 	 */
 	public void dispatch(float width, float height) {
-		if (!Iris.getPipelineManager().getPipeline().map(WorldRenderingPipeline::allowConcurrentCompute).orElse(false)) {
-			IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline == null || !pipeline.allowConcurrentCompute()) {
+			IrisRenderSystem.flushPendingBarrier();
 		}
 
 		if (indirectPointer != null) {
@@ -81,6 +82,12 @@ public final class ComputeProgram extends GlResource {
 		} else {
 			IrisRenderSystem.dispatchCompute(getWorkGroups(width, height));
 		}
+
+		IrisRenderSystem.markBarrierNeeded(
+				GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT
+				| GL43C.GL_TEXTURE_FETCH_BARRIER_BIT
+				| GL43C.GL_SHADER_STORAGE_BARRIER_BIT
+				| GL43C.GL_COMMAND_BARRIER_BIT);
 	}
 
 	public static void unbind() {

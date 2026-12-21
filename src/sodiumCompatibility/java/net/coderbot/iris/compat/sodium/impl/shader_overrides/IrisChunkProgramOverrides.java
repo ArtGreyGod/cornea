@@ -35,7 +35,9 @@ public class IrisChunkProgramOverrides {
 	private GlShader createVertexShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
 		Optional<String> irisVertexShader;
 
-		if (pass == IrisTerrainPass.SHADOW) {
+		if (pass == IrisTerrainPass.SHADOW_SOLID) {
+			irisVertexShader = pipeline.getShadowSolidVertexShaderSource();
+		} else if (pass == IrisTerrainPass.SHADOW_CUTOUT) {
 			irisVertexShader = pipeline.getShadowVertexShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
 			irisVertexShader = pipeline.getTerrainSolidVertexShaderSource();
@@ -60,7 +62,9 @@ public class IrisChunkProgramOverrides {
 	private GlShader createGeometryShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
 		Optional<String> irisGeometryShader;
 
-		if (pass == IrisTerrainPass.SHADOW) {
+		if (pass == IrisTerrainPass.SHADOW_SOLID) {
+			irisGeometryShader = pipeline.getShadowSolidGeometryShaderSource();
+		} else if (pass == IrisTerrainPass.SHADOW_CUTOUT) {
 			irisGeometryShader = pipeline.getShadowGeometryShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
 			irisGeometryShader = pipeline.getTerrainSolidGeometryShaderSource();
@@ -85,7 +89,9 @@ public class IrisChunkProgramOverrides {
 	private GlShader createTessControlShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
 		Optional<String> irisTessControlShader;
 
-		if (pass == IrisTerrainPass.SHADOW) {
+		if (pass == IrisTerrainPass.SHADOW_SOLID) {
+			irisTessControlShader = pipeline.getShadowSolidTessControlShaderSource();
+		} else if (pass == IrisTerrainPass.SHADOW_CUTOUT) {
 			irisTessControlShader = pipeline.getShadowTessControlShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
 			irisTessControlShader = pipeline.getTerrainSolidTessControlShaderSource();
@@ -110,7 +116,9 @@ public class IrisChunkProgramOverrides {
 	private GlShader createTessEvalShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
 		Optional<String> irisTessEvalShader;
 
-		if (pass == IrisTerrainPass.SHADOW) {
+		if (pass == IrisTerrainPass.SHADOW_SOLID) {
+			irisTessEvalShader = pipeline.getShadowSolidTessEvalShaderSource();
+		} else if (pass == IrisTerrainPass.SHADOW_CUTOUT) {
 			irisTessEvalShader = pipeline.getShadowTessEvalShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
 			irisTessEvalShader = pipeline.getTerrainSolidTessEvalShaderSource();
@@ -135,7 +143,9 @@ public class IrisChunkProgramOverrides {
 	private GlShader createFragmentShader(RenderDevice device, IrisTerrainPass pass, SodiumTerrainPipeline pipeline) {
 		Optional<String> irisFragmentShader;
 
-		if (pass == IrisTerrainPass.SHADOW) {
+		if (pass == IrisTerrainPass.SHADOW_SOLID) {
+			irisFragmentShader = pipeline.getShadowSolidFragmentShaderSource();
+		} else if (pass == IrisTerrainPass.SHADOW_CUTOUT) {
 			irisFragmentShader = pipeline.getShadowFragmentShaderSource();
 		} else if (pass == IrisTerrainPass.GBUFFER_SOLID) {
 			irisFragmentShader = pipeline.getTerrainSolidFragmentShaderSource();
@@ -207,7 +217,7 @@ public class IrisChunkProgramOverrides {
 						ProgramSamplers samplers;
 						ProgramImages images;
 
-						if (pass == IrisTerrainPass.SHADOW) {
+						if (pass == IrisTerrainPass.SHADOW_SOLID || pass == IrisTerrainPass.SHADOW_CUTOUT) {
 							samplers = pipeline.initShadowSamplers(name);
 							images = pipeline.initShadowImages(name);
 						} else {
@@ -245,7 +255,8 @@ public class IrisChunkProgramOverrides {
 		if (sodiumTerrainPipeline != null) {
 			try {
 				for (IrisTerrainPass pass : IrisTerrainPass.values()) {
-					if (pass != IrisTerrainPass.SHADOW || sodiumTerrainPipeline.hasShadowPass()) {
+					boolean isShadow = pass == IrisTerrainPass.SHADOW_SOLID || pass == IrisTerrainPass.SHADOW_CUTOUT;
+					if (!isShadow || sodiumTerrainPipeline.hasShadowPass()) {
 						this.programs.put(pass, createShader(device, pass, sodiumTerrainPipeline));
 					}
 				}
@@ -278,7 +289,8 @@ public class IrisChunkProgramOverrides {
 				throw new IllegalStateException("Shadow program requested, but the pack does not have a shadow pass?");
 			}
 
-			return this.programs.get(IrisTerrainPass.SHADOW);
+			return this.programs.get(pass == BlockRenderPass.SOLID || pass.isTranslucent()
+					? IrisTerrainPass.SHADOW_SOLID : IrisTerrainPass.SHADOW_CUTOUT);
 		} else {
 			if (pass.isTranslucent()) {
 				return this.programs.get(IrisTerrainPass.GBUFFER_TRANSLUCENT);

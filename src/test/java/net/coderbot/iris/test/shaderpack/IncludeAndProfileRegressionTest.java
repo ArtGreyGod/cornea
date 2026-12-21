@@ -26,9 +26,13 @@ class IncludeAndProfileRegressionTest {
         AbsolutePackPath file = AbsolutePackPath.fromAbsolutePath("/main.vsh");
         assertEquals("/", file.parent().get().getPathString());
         FileNode node = new FileNode(file, ImmutableList.of("#include", "#include ",
-                "#include \"", "#include \"unclosed", "#includeextra", "#include \"ok.glsl\""));
-        assertEquals(1, node.getIncludes().size());
+                "#include \"", "#include \"unclosed", "#includeextra", "#include \"ok.glsl\"",
+                "#include \"a.glsl\" /* c */ // tail",
+                "#include \"b.glsl\" /* c */ junk /* d */",
+                "#include \"c.glsl\" /* unclosed"));
+        assertEquals(2, node.getIncludes().size());
         assertEquals("/ok.glsl", node.getIncludes().get(5).getPathString());
+        assertEquals("/a.glsl", node.getIncludes().get(6).getPathString());
     }
 
     @Test

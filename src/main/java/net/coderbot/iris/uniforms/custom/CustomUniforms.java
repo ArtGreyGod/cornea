@@ -29,9 +29,26 @@ public class CustomUniforms implements FunctionContext {
 	private final CustomUniformFixedInputUniformsHolder inputHolder;
 	private final List<CachedUniform> uniforms = new ArrayList<>();
 	private final List<CachedUniform> uniformOrder;
-	private final Map<Object, Object2IntMap<CachedUniform>> locationMap = new Object2ObjectOpenHashMap<>();
+	private final Map<Object, CompiledPassUniforms> locationMap = new Reference2ObjectOpenHashMap<>();
 	private final Map<CachedUniform, List<CachedUniform>> dependsOn;
 	private final Map<CachedUniform, List<CachedUniform>> requiredBy;
+
+	private static final class CompiledPassUniforms {
+		final CachedUniform[] uniforms;
+		final int[] locations;
+
+		CompiledPassUniforms(Object2IntMap<CachedUniform> map) {
+			int size = map.size();
+			this.uniforms = new CachedUniform[size];
+			this.locations = new int[size];
+			int idx = 0;
+			for (Object2IntMap.Entry<CachedUniform> entry : map.object2IntEntrySet()) {
+				this.uniforms[idx] = entry.getKey();
+				this.locations[idx] = entry.getIntValue();
+				idx++;
+			}
+		}
+	}
 
 	private CustomUniforms(CustomUniformFixedInputUniformsHolder inputHolder, Map<String, Builder.Variable> variables) {
 		this.inputHolder = inputHolder;
@@ -197,7 +214,7 @@ public class CustomUniforms implements FunctionContext {
 				throw new RuntimeException(uniform.getName(), e);
 			}
 		}
-		this.locationMap.put(targetHolder, locations);
+		this.locationMap.put(targetHolder, new CompiledPassUniforms(locations));
 	}
 
 	public void mapholderToPass(LocationalUniformHolder holder, Object pass) {
@@ -206,15 +223,24 @@ public class CustomUniforms implements FunctionContext {
 
 
 	public void update() {
-		for (CachedUniform value : this.uniformOrder) {
-			value.update();
+		IrisFunctions.beginVectorScope();
+		try {
+			for (CachedUniform value : this.uniformOrder) {
+				value.update();
+			}
+		} finally {
+			IrisFunctions.endVectorScope();
 		}
 	}
 
 	public void push(Object pass) {
-		Object2IntMap<CachedUniform> uniforms = this.locationMap.get(pass);
-		if (uniforms != null) {
-			uniforms.forEach(CachedUniform::pushIfChanged);
+		CompiledPassUniforms compiled = this.locationMap.get(pass);
+		if (compiled != null) {
+			CachedUniform[] uniforms = compiled.uniforms;
+			int[] locations = compiled.locations;
+			for (int i = 0; i < uniforms.length; i++) {
+				uniforms[i].pushIfChanged(locations[i]);
+			}
 		}
 	}
 
@@ -250,8 +276,8 @@ public class CustomUniforms implements FunctionContext {
 
 		// Count the times a pass depends on a uniform
 		// ensures they wont ever be removed
-		for (Object2IntMap<CachedUniform> map : this.locationMap.values()) {
-			for (CachedUniform cachedUniform : map.keySet()) {
+		for (CompiledPassUniforms compiled : this.locationMap.values()) {
+			for (CachedUniform cachedUniform : compiled.uniforms) {
 				dependedByCount.mergeInt(cachedUniform, 1, Integer::sum);
 			}
 		}

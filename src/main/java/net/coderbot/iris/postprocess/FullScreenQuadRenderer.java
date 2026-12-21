@@ -49,7 +49,7 @@ public class FullScreenQuadRenderer {
 	}
 
 	public void renderQuad() {
-		GlStateManager._drawArrays(GL20C.GL_TRIANGLE_STRIP, 0, 4);
+		GlStateManager._drawArrays(GL20C.GL_TRIANGLES, 0, 3);
 	}
 
 	@SuppressWarnings("deprecation")
@@ -66,22 +66,20 @@ public class FullScreenQuadRenderer {
 	}
 
 	/**
-	 * Creates and uploads a vertex buffer containing a single full-screen quad
+	 * Creates and uploads a vertex buffer containing a single oversized full-screen triangle
+	 * covering [0, 1] x [0, 1] without a shared diagonal seam.
 	 */
 	private static int createQuad() {
 		float[] vertices = new float[] {
-			// Vertex 0: Top right corner
-			1.0F, 1.0F, 0.0F,
-			1.0F, 1.0F,
-			// Vertex 1: Top left corner
-			0.0F, 1.0F, 0.0F,
-			0.0F, 1.0F,
-			// Vertex 2: Bottom right corner
-			1.0F, 0.0F, 0.0F,
-			1.0F, 0.0F,
-			// Vertex 3: Bottom left corner
+			// Vertex 0: Bottom-left
 			0.0F, 0.0F, 0.0F,
-			0.0F, 0.0F
+			0.0F, 0.0F,
+			// Vertex 1: Oversized right
+			2.0F, 0.0F, 0.0F,
+			2.0F, 0.0F,
+			// Vertex 2: Oversized top
+			0.0F, 2.0F, 0.0F,
+			0.0F, 2.0F
 		};
 
 		return IrisRenderSystem.bufferStorage(GL20C.GL_ARRAY_BUFFER, vertices, GL20C.GL_STATIC_DRAW);

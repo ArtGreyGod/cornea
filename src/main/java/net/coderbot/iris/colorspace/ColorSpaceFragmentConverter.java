@@ -43,12 +43,15 @@ public class ColorSpaceFragmentConverter implements ColorSpaceConverter {
 		if (program != null) {
 			program.destroy();
 			program = null;
+		}
+		if (framebuffer != null) {
 			framebuffer.destroy();
 			framebuffer = null;
+		}
+		if (swapTexture != 0) {
 			GlStateManager._deleteTexture(swapTexture);
 			swapTexture = 0;
 		}
-
 	}
 
 	@Override
@@ -84,7 +87,13 @@ public class ColorSpaceFragmentConverter implements ColorSpaceConverter {
 		builder.addDynamicSampler(() -> target, "readImage");
 
 		swapTexture = GlStateManager._genTexture();
-		ResourceTracker.onCreated(() -> GlStateManager._deleteTexture(swapTexture));
+		final int createdTexture = swapTexture;
+		ResourceTracker.onCreated(() -> {
+			if (this.swapTexture == createdTexture) {
+				GlStateManager._deleteTexture(createdTexture);
+				this.swapTexture = 0;
+			}
+		});
 		IrisRenderSystem.texImage2D(swapTexture, GL30C.GL_TEXTURE_2D, 0, GL30C.GL_RGBA8, width, height, 0, GL30C.GL_RGBA, GL30C.GL_UNSIGNED_BYTE, null);
 
 		this.framebuffer = new GlFramebuffer();

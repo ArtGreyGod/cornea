@@ -41,7 +41,8 @@ public class MixinLevelRenderer_SunMoonToggle {
 			to = @At(value = "FIELD", target = "net/minecraft/client/renderer/LevelRenderer.MOON_LOCATION:Lnet/minecraft/resources/ResourceLocation;")),
 		allow = 1)
 	private void iris$beforeDrawSun(PoseStack arg, float partialTicks, CallbackInfo ci) {
-		if (!Iris.getPipelineManager().getPipeline().map(WorldRenderingPipeline::shouldRenderSun).orElse(true)) {
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null && !pipeline.shouldRenderSun()) {
 			iris$emptyBuilder();
 		}
 	}
@@ -53,7 +54,8 @@ public class MixinLevelRenderer_SunMoonToggle {
 			to = @At(value = "INVOKE", target = "net/minecraft/client/multiplayer/ClientLevel.getStarBrightness(F)F")),
 		allow = 1)
 	private void iris$beforeDrawMoon(PoseStack arg, float partialTicks, CallbackInfo ci) {
-		if (!Iris.getPipelineManager().getPipeline().map(WorldRenderingPipeline::shouldRenderMoon).orElse(true)) {
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null && !pipeline.shouldRenderMoon()) {
 			iris$emptyBuilder();
 		}
 	}

@@ -38,6 +38,12 @@ public class RenderTargets {
 	private boolean fullClearRequired;
 	private boolean translucentDepthDirty;
 	private boolean handDepthDirty;
+	private boolean usesDepthTex1;
+	private boolean usesDepthTex2;
+	private long mipmapValidMainMask;
+	private long mipmapValidAltMask;
+	private long mipmapFilterDirtyMainMask;
+	private long mipmapFilterDirtyAltMask;
 
 	private int cachedDepthBufferVersion;
 	private boolean destroyed;
@@ -202,6 +208,91 @@ public class RenderTargets {
 		}
 
 		return sizeChanged;
+	}
+
+	public void markDepthTex1Used() {
+		this.usesDepthTex1 = true;
+	}
+
+	public void markDepthTex2Used() {
+		this.usesDepthTex2 = true;
+	}
+
+	public boolean usesDepthTex1() {
+		return this.usesDepthTex1;
+	}
+
+	public boolean usesDepthTex2() {
+		return this.usesDepthTex2;
+	}
+
+	public void invalidateAllMipmaps() {
+		this.mipmapValidMainMask = 0L;
+		this.mipmapValidAltMask = 0L;
+	}
+
+	public void invalidateMipmap(int index, boolean alt) {
+		if (index >= 0 && index < 64) {
+			long bit = 1L << index;
+			if (alt) {
+				this.mipmapValidAltMask &= ~bit;
+			} else {
+				this.mipmapValidMainMask &= ~bit;
+			}
+		}
+	}
+
+	public boolean needsMipmap(int index, boolean alt) {
+		if (index < 0 || index >= 64) {
+			return true;
+		}
+		long bit = 1L << index;
+		return ((alt ? this.mipmapValidAltMask : this.mipmapValidMainMask) & bit) == 0L;
+	}
+
+	public void markMipmapValid(int index, boolean alt) {
+		if (index >= 0 && index < 64) {
+			long bit = 1L << index;
+			if (alt) {
+				this.mipmapValidAltMask |= bit;
+			} else {
+				this.mipmapValidMainMask |= bit;
+			}
+		}
+	}
+
+	public boolean isMipmapFilterActive(int index, boolean alt) {
+		if (index < 0 || index >= 64) {
+			return false;
+		}
+		long bit = 1L << index;
+		return ((alt ? this.mipmapFilterDirtyAltMask : this.mipmapFilterDirtyMainMask) & bit) != 0L;
+	}
+
+	public void markMipmapFilterActive(int index, boolean alt) {
+		if (index >= 0 && index < 64) {
+			long bit = 1L << index;
+			if (alt) {
+				this.mipmapFilterDirtyAltMask |= bit;
+			} else {
+				this.mipmapFilterDirtyMainMask |= bit;
+			}
+		}
+	}
+
+	public long consumeDirtyMipmapFilterMask() {
+		long mask = this.mipmapFilterDirtyMainMask | this.mipmapFilterDirtyAltMask;
+		this.mipmapFilterDirtyMainMask = 0L;
+		this.mipmapFilterDirtyAltMask = 0L;
+		return mask;
+	}
+
+	public long getDirtyMipmapFilterMainMask() {
+		return this.mipmapFilterDirtyMainMask;
+	}
+
+	public long getDirtyMipmapFilterAltMask() {
+		return this.mipmapFilterDirtyAltMask;
 	}
 
 	public void copyPreTranslucentDepth() {

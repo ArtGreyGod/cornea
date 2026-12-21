@@ -179,6 +179,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 	private final boolean occlusionCulling;
 	private final boolean skipAllRendering;
 	private final boolean separateHardwareSamplers;
+	private volatile boolean needsEntityTangents;
 	private final Set<GlImage> customImages;
 	private final GlImage[] clearImages;
 	private final CompositeRenderer beginRenderer;
@@ -381,6 +382,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		}
 
 		ProgramFallbackResolver resolver = new ProgramFallbackResolver(programs);
+
+		this.needsEntityTangents = detectEntityTangentUsage(resolver);
 
 		Map<Pair<ProgramId, InputAvailability>, Pass> cachedPasses = new HashMap<>();
 
@@ -591,6 +594,45 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		return !occlusionCulling;
 	}
 
+	private static final ProgramId[] ENTITY_TANGENT_PROGRAMS = {
+		ProgramId.Basic, ProgramId.Textured, ProgramId.TexturedLit,
+		ProgramId.DamagedBlock, ProgramId.Block, ProgramId.BlockTrans,
+		ProgramId.BeaconBeam, ProgramId.Entities, ProgramId.EntitiesTrans,
+		ProgramId.Particles, ProgramId.ParticlesTrans, ProgramId.Lightning,
+		ProgramId.ArmorGlint, ProgramId.SpiderEyes, ProgramId.Hand,
+		ProgramId.HandWater, ProgramId.Shadow
+	};
+
+	private static boolean detectEntityTangentUsage(ProgramFallbackResolver resolver) {
+		for (ProgramId id : ENTITY_TANGENT_PROGRAMS) {
+			ProgramSource source = resolver.resolveNullable(id);
+			if (source == null) {
+				continue;
+			}
+			if (source.getVertexSource().orElse("").contains("at_tangent")
+					|| source.getGeometrySource().orElse("").contains("at_tangent")
+					|| source.getTessControlSource().orElse("").contains("at_tangent")
+					|| source.getTessEvalSource().orElse("").contains("at_tangent")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isEntityTangentProgram(ProgramId id) {
+		for (ProgramId candidate : ENTITY_TANGENT_PROGRAMS) {
+			if (candidate == id) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Override
+	public boolean needsEntityTangents() {
+		return needsEntityTangents;
+	}
+
 	@Override
 	public boolean skipAllRendering() {
 		return skipAllRendering;
@@ -770,13 +812,15 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 	private Pass createPass(ProgramSource source, InputAvailability availability, boolean shadow, ProgramId id) {
 		// TODO: Properly handle empty shaders?
+		AlphaTestOverride alphaTestOverride = source.getDirectives().getAlphaTestOverride().orElse(null);
+		boolean allowDynamicAlphaTest = !(id == ProgramId.SkyBasic || id == ProgramId.SkyTextured);
 		Map<PatchShaderType, String> transformed = TransformPatcher.patchAttributes(
 			source.getVertexSource().orElseThrow(NullPointerException::new),
 			source.getGeometrySource().orElse(null),
 			source.getTessControlSource().orElse(null),
 			source.getTessEvalSource().orElse(null),
 			source.getFragmentSource().orElseThrow(NullPointerException::new),
-			availability, customTextureMap);
+			availability, customTextureMap, alphaTestOverride, allowDynamicAlphaTest);
 		String vertex = transformed.get(PatchShaderType.VERTEX);
 		String geometry = transformed.get(PatchShaderType.GEOMETRY);
 		String fragment = transformed.get(PatchShaderType.FRAGMENT);
@@ -871,6 +915,9 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		});
 
 		Program program = builder.build();
+		if (program.usesTangent() && isEntityTangentProgram(id)) {
+			this.needsEntityTangents = true;
+		}
 		customUniforms.mapholderToPass(builder, program);
 
 		return new Pass(program, framebufferBeforeTranslucents, framebufferAfterTranslucents, alphaTestOverride,
@@ -1029,7 +1076,11 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, 0);
 		GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
 
-		Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if (main instanceof dev.cornea.pupil.client.util.RenderTargetDirectExt) {
+			((dev.cornea.pupil.client.util.RenderTargetDirectExt) main).pupil$setDirectToScreen(false);
+		}
+		main.bindWrite(false);
 		// Destroy our render targets
 		//
 		// While it's possible to just clear them instead and reuse them, we'd need to investigate whether or not this
@@ -1276,7 +1327,7 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		}
 
 		if (hasRun) {
-			IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+			IrisRenderSystem.markBarrierNeeded(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
 			Program.unbind();
 		}
 	}
@@ -1288,18 +1339,18 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 		centerDepthSampler.sampleCenterDepth();
 		isRenderingFullScreenPass = false;
 
-		// We need to copy the current depth texture so that depthtex2 can contain the depth values for
-		// all non-translucent content without the hand, as required.
-		renderTargets.copyPreHandDepth();
+		if (renderTargets.usesDepthTex2()) {
+			renderTargets.copyPreHandDepth();
+		}
 	}
 
 	@Override
 	public void beginTranslucents() {
 		isBeforeTranslucent = false;
 
-		// We need to copy the current depth texture so that depthtex1 can contain the depth values for
-		// all non-translucent content, as required.
-		renderTargets.copyPreTranslucentDepth();
+		if (renderTargets.usesDepthTex1()) {
+			renderTargets.copyPreTranslucentDepth();
+		}
 
 
 		// needed to remove blend mode overrides and similar
@@ -1414,6 +1465,12 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 			Minecraft.getInstance().player.displayClientMessage(new TranslatableComponent("iris.shaders.unsupportedfeatures",
 				String.join(", ", pack.getUnsupportedFeatures())), false);
 		}
+
+		RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
+		if (mainTarget instanceof dev.cornea.pupil.client.util.RenderTargetDirectExt) {
+			((dev.cornea.pupil.client.util.RenderTargetDirectExt) mainTarget).pupil$setDirectToScreen(false);
+		}
+		renderTargets.invalidateAllMipmaps();
 
 		updateNotifier.onNewFrame();
 		// Get ready for world rendering
@@ -1569,8 +1626,8 @@ public class DeferredWorldRenderingPipeline implements WorldRenderingPipeline, R
 
 			TextureFormat textureFormat = TextureFormatLoader.getFormat();
 			if (textureFormat != null) {
-				textureFormat.setupTextureParameters(PBRType.NORMAL, pbrHolder.getNormalTexture());
-				textureFormat.setupTextureParameters(PBRType.SPECULAR, pbrHolder.getSpecularTexture());
+				PBRTextureManager.INSTANCE.configureTextureParametersOnce(textureFormat, PBRType.NORMAL, pbrHolder.getNormalTexture());
+				PBRTextureManager.INSTANCE.configureTextureParametersOnce(textureFormat, PBRType.SPECULAR, pbrHolder.getSpecularTexture());
 			}
 
 			PBRTextureManager.notifyPBRTexturesChanged();

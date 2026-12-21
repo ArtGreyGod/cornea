@@ -107,7 +107,8 @@ public class PipelineManager {
 		// issues elsewhere.
 		//
 		// Without this code, there will be weird issues when reloading certain shaderpacks.
-		for (int i = 0; i < 16; i++) {
+		int maxUnits = net.coderbot.iris.gl.sampler.SamplerLimits.get().getMaxTextureUnits();
+		for (int i = 0; i < maxUnits; i++) {
 			GlStateManager.glActiveTexture(GL20C.GL_TEXTURE0 + i);
 			GlStateManager._bindTexture(0);
 		}

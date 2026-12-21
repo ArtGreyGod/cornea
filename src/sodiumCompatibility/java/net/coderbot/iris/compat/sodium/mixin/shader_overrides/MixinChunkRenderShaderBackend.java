@@ -149,7 +149,10 @@ public class MixinChunkRenderShaderBackend implements ChunkRenderBackendExt {
 
 		this.override = irisChunkProgramOverrides.getProgramOverride(device, pass);
 
-		Iris.getPipelineManager().getPipeline().ifPresent(WorldRenderingPipeline::beginSodiumTerrainRendering);
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.beginSodiumTerrainRendering();
+		}
 		begin(poseStack);
 	}
 
@@ -170,7 +173,10 @@ public class MixinChunkRenderShaderBackend implements ChunkRenderBackendExt {
 	private void iris$onEnd(PoseStack poseStack, CallbackInfo ci) {
 		ProgramUniforms.clearActiveUniforms();
 		ProgramSamplers.clearActiveSamplers();
-		Iris.getPipelineManager().getPipeline().ifPresent(WorldRenderingPipeline::endSodiumTerrainRendering);
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.endSodiumTerrainRendering();
+		}
 	}
 
 	@Inject(method = "delete", at = @At("HEAD"), remap = false)

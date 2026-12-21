@@ -28,7 +28,10 @@ public class MixinGlStateManager {
 			return;
 		}
 
-		Iris.getPipelineManager().getPipeline().ifPresent(p -> p.setInputs(StateTracker.INSTANCE.getInputs()));
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.setInputs(StateTracker.INSTANCE.getInputs());
+		}
 	}
 
 	@Inject(method = "_disableTexture()V", at = @At("HEAD"))
@@ -43,11 +46,17 @@ public class MixinGlStateManager {
 			return;
 		}
 
-		Iris.getPipelineManager().getPipeline().ifPresent(p -> p.setInputs(StateTracker.INSTANCE.getInputs()));
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.setInputs(StateTracker.INSTANCE.getInputs());
+		}
 	}
 
 	@Inject(method = "_drawArrays(III)V", at = @At("HEAD"))
 	private static void iris$beforeDrawArrays(int mode, int first, int count, CallbackInfo ci) {
-		Iris.getPipelineManager().getPipeline().ifPresent(WorldRenderingPipeline::syncProgram);
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.syncProgram();
+		}
 	}
 }

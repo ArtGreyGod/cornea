@@ -55,8 +55,8 @@ public class ProgramSamplers {
 		// in the middle of RenderType setup, bad things will happen.
 		int activeTexture = GlStateManagerAccessor.getActiveTexture();
 
-		for (SamplerBinding samplerBinding : samplerBindings) {
-			samplerBinding.update();
+		for (int i = 0, size = samplerBindings.size(); i < size; i++) {
+			samplerBindings.get(i).updateNoRestore();
 		}
 
 		RenderSystem.activeTexture(GL20C.GL_TEXTURE0 + activeTexture);

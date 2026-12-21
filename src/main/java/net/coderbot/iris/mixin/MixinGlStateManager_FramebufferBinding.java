@@ -20,20 +20,20 @@ public class MixinGlStateManager_FramebufferBinding {
 	@Inject(method = "_glBindFramebuffer(II)V", at = @At("HEAD"), cancellable = true)
 	private static void iris$avoidRedundantBind(int target, int framebuffer, CallbackInfo ci) {
 		if (target == GlConst.GL_FRAMEBUFFER) {
-			if (iris$drawFramebuffer == target && iris$readFramebuffer == target) {
+			if (iris$drawFramebuffer == framebuffer && iris$readFramebuffer == framebuffer) {
 				ci.cancel();
 			} else {
 				iris$drawFramebuffer = framebuffer;
 				iris$readFramebuffer = framebuffer;
 			}
 		} else if (target == GL30C.GL_DRAW_FRAMEBUFFER) {
-			if (iris$drawFramebuffer == target) {
+			if (iris$drawFramebuffer == framebuffer) {
 				ci.cancel();
 			} else {
 				iris$drawFramebuffer = framebuffer;
 			}
 		} else if (target == GL30C.GL_READ_FRAMEBUFFER) {
-			if (iris$readFramebuffer == target) {
+			if (iris$readFramebuffer == framebuffer) {
 				ci.cancel();
 			} else {
 				iris$readFramebuffer = framebuffer;

@@ -39,6 +39,7 @@ public class ShaderStorageBuffer {
 	public void resizeIfRelative(int width, int height) {
 		if (info.relative()) {
 			allocate(width, height);
+			GlStateManager._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, 0);
 		}
 	}
 

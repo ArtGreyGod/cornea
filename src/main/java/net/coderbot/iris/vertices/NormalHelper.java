@@ -219,21 +219,9 @@ public abstract class NormalHelper {
 		float bitangentx = f * (-deltaU2 * edge1x + deltaU1 * edge2x);
 		float bitangenty = f * (-deltaU2 * edge1y + deltaU1 * edge2y);
 		float bitangentz = f * (-deltaU2 * edge1z + deltaU1 * edge2z);
-		float bitcoeff = rsqrt(bitangentx * bitangentx + bitangenty * bitangenty + bitangentz * bitangentz);
-		bitangentx *= bitcoeff;
-		bitangenty *= bitcoeff;
-		bitangentz *= bitcoeff;
 
 		// predicted bitangent = tangent × normal
-		// Compute the determinant of the following matrix to get the cross product
-		//  i  j  k
-		// tx ty tz
-		// nx ny nz
-
-		// Be very careful when writing out complex multi-step calculations
-		// such as vector cross products! The calculation for pbitangentz
-		// used to be broken because it multiplied values in the wrong order.
-
+		// Only the sign of dot(bitangent, pbitangent) matters, so skip normalizing bitangent.
 		float pbitangentx = tangenty * normalZ - tangentz * normalY;
 		float pbitangenty = tangentz * normalX - tangentx * normalZ;
 		float pbitangentz = tangentx * normalY - tangenty * normalX;
@@ -306,21 +294,9 @@ public abstract class NormalHelper {
 		float bitangentx = f * (-deltaU2 * edge1x + deltaU1 * edge2x);
 		float bitangenty = f * (-deltaU2 * edge1y + deltaU1 * edge2y);
 		float bitangentz = f * (-deltaU2 * edge1z + deltaU1 * edge2z);
-		float bitcoeff = rsqrt(bitangentx * bitangentx + bitangenty * bitangenty + bitangentz * bitangentz);
-		bitangentx *= bitcoeff;
-		bitangenty *= bitcoeff;
-		bitangentz *= bitcoeff;
 
 		// predicted bitangent = tangent × normal
-		// Compute the determinant of the following matrix to get the cross product
-		//  i  j  k
-		// tx ty tz
-		// nx ny nz
-
-		// Be very careful when writing out complex multi-step calculations
-		// such as vector cross products! The calculation for pbitangentz
-		// used to be broken because it multiplied values in the wrong order.
-
+		// Only the sign of dot(bitangent, pbitangent) matters, so skip normalizing bitangent.
 		float pbitangentx = tangenty * normalZ - tangentz * normalY;
 		float pbitangenty = tangentz * normalX - tangentx * normalZ;
 		float pbitangentz = tangentx * normalY - tangenty * normalX;

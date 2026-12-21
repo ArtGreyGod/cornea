@@ -17,4 +17,17 @@ public class AlphaTest {
 	public float getReference() {
 		return reference;
 	}
+
+	@Override
+	public int hashCode() {
+		return 31 * (function == null ? 0 : function.hashCode()) + Float.floatToIntBits(reference);
+	}
+
+	@Override
+	public boolean equals(Object obj) {
+		if (this == obj) return true;
+		if (!(obj instanceof AlphaTest)) return false;
+		AlphaTest other = (AlphaTest) obj;
+		return function == other.function && Float.floatToIntBits(reference) == Float.floatToIntBits(other.reference);
+	}
 }

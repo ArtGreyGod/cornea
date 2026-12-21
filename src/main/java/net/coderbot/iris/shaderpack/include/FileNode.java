@@ -80,9 +80,11 @@ public class FileNode {
 			}
 			if (target.startsWith("\"")) {
 				int closingQuote = target.indexOf('"', 1);
-				String trailing = target.substring(closingQuote + 1).trim();
-				if (closingQuote <= 1 || !(trailing.isEmpty() || trailing.startsWith("//") ||
-						(trailing.startsWith("/*") && trailing.endsWith("*/")))) {
+				if (closingQuote <= 1) {
+					continue;
+				}
+				String trailing = target.substring(closingQuote + 1);
+				if (!isCommentOrWhitespaceOnly(trailing)) {
 					continue;
 				}
 				target = target.substring(1, closingQuote);
@@ -94,5 +96,27 @@ public class FileNode {
 		}
 
 		return foundIncludes.build();
+	}
+
+	private static boolean isCommentOrWhitespaceOnly(String text) {
+		int len = text.length();
+		int i = 0;
+		while (i < len) {
+			char c = text.charAt(i);
+			if (Character.isWhitespace(c)) {
+				i++;
+			} else if (c == '/' && i + 1 < len && text.charAt(i + 1) == '/') {
+				return true;
+			} else if (c == '/' && i + 1 < len && text.charAt(i + 1) == '*') {
+				int close = text.indexOf("*/", i + 2);
+				if (close < 0) {
+					return false;
+				}
+				i = close + 2;
+			} else {
+				return false;
+			}
+		}
+		return true;
 	}
 }

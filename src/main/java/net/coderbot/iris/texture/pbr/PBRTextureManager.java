@@ -3,10 +3,12 @@ package net.coderbot.iris.texture.pbr;
 import com.mojang.blaze3d.platform.GlStateManager;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.coderbot.iris.Iris;
 import net.coderbot.iris.gl.state.StateUpdateNotifiers;
 import net.coderbot.iris.rendertarget.NativeImageBackedSingleColorTexture;
 import net.coderbot.iris.texture.TextureTracker;
+import net.coderbot.iris.texture.format.TextureFormat;
 import net.coderbot.iris.texture.pbr.loader.PBRTextureLoader;
 import net.coderbot.iris.texture.pbr.loader.PBRTextureLoader.PBRTextureConsumer;
 import net.coderbot.iris.texture.pbr.loader.PBRTextureLoaderRegistry;
@@ -29,6 +31,8 @@ public class PBRTextureManager {
 	}
 
 	private final Int2ObjectMap<PBRTextureHolder> holders = new Int2ObjectOpenHashMap<>();
+	private final IntOpenHashSet configuredPbrTextures = new IntOpenHashSet();
+	private TextureFormat lastConfiguredFormat;
 	private final PBRTextureConsumerImpl consumer = new PBRTextureConsumerImpl();
 
 	private NativeImageBackedSingleColorTexture defaultNormalTexture;
@@ -94,13 +98,28 @@ public class PBRTextureManager {
 	}
 
 	public void onDeleteTexture(int id) {
+		configuredPbrTextures.remove(id);
 		PBRTextureHolder holder = holders.remove(id);
 		if (holder != null) {
 			closeHolder(holder);
 		}
 	}
 
+	/** Configures PBR texture parameters once per texture/format pair to avoid per-bind glGetTexParameteri stalls. */
+	public void configureTextureParametersOnce(TextureFormat format, PBRType type, AbstractTexture texture) {
+		if (format != lastConfiguredFormat) {
+			configuredPbrTextures.clear();
+			lastConfiguredFormat = format;
+		}
+		int texId = texture.getId();
+		if (configuredPbrTextures.add(texId)) {
+			format.setupTextureParameters(type, texture);
+		}
+	}
+
 	public void clear() {
+		configuredPbrTextures.clear();
+		lastConfiguredFormat = null;
 		for (PBRTextureHolder holder : holders.values()) {
 			if (holder != defaultHolder) {
 				closeHolder(holder);

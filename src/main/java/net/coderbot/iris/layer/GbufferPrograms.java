@@ -115,11 +115,17 @@ public class GbufferPrograms {
 	}
 
 	public static void setupSpecialRenderCondition(SpecialCondition override) {
-		Iris.getPipelineManager().getPipeline().ifPresent(p -> p.setSpecialCondition(override));
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.setSpecialCondition(override);
+		}
 	}
 
 	public static void teardownSpecialRenderCondition(SpecialCondition override) {
-		Iris.getPipelineManager().getPipeline().ifPresent(p -> p.setSpecialCondition(null));
+		WorldRenderingPipeline pipeline = Iris.getPipelineManager().getPipelineNullable();
+		if (pipeline != null) {
+			pipeline.setSpecialCondition(null);
+		}
 	}
 
 	static {

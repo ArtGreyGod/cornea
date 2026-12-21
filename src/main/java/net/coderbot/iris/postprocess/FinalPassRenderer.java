@@ -4,9 +4,14 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.cornea.pupil.client.render.FramePresentation;
+import dev.cornea.pupil.client.util.RenderTargetDirectExt;
+import dev.cornea.pupil.client.util.WindowResolutionExt;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import net.coderbot.iris.colorspace.ColorSpace;
 import net.coderbot.iris.features.FeatureFlags;
+import net.coderbot.iris.gui.option.IrisVideoSettings;
 import net.coderbot.iris.gl.IrisRenderSystem;
 import net.coderbot.iris.gl.buffer.FilledIndirectPointer;
 import net.coderbot.iris.gl.buffer.ShaderStorageBufferHolder;
@@ -41,11 +46,13 @@ import net.coderbot.iris.uniforms.custom.CustomUniforms;
 import net.coderbot.iris.uniforms.FrameUpdateNotifier;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
+import org.lwjgl.system.MemoryUtil;
 
 import java.util.Map;
 import java.util.Objects;
@@ -53,6 +60,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 public class FinalPassRenderer {
+	private static final boolean USE_COPY_IMAGE = GL.getCapabilities().glCopyImageSubData != MemoryUtil.NULL;
+
 	private final RenderTargets renderTargets;
 
 	@Nullable
@@ -138,7 +147,8 @@ public class FinalPassRenderer {
 			swap.from = renderTargets.createColorFramebuffer(ImmutableSet.of(), new int[] {target});
 			// NB: This is handled in RenderTargets now.
 			//swap.from.readBuffer(target);
-			swap.targetTexture = renderTargets.get(target).getMainTexture();
+			swap.sourceTexture = target1.getAltTexture();
+			swap.targetTexture = target1.getMainTexture();
 
 			swapPasses.add(swap);
 		});
@@ -169,6 +179,7 @@ public class FinalPassRenderer {
 		public int width;
 		public int height;
 		GlFramebuffer from;
+		int sourceTexture;
 		int targetTexture;
 	}
 
@@ -177,53 +188,72 @@ public class FinalPassRenderer {
 		RenderSystem.disableAlphaTest();
 		RenderSystem.depthMask(false);
 
-		final com.mojang.blaze3d.pipeline.RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		final Minecraft mc = Minecraft.getInstance();
+		final com.mojang.blaze3d.pipeline.RenderTarget main = mc.getMainRenderTarget();
 		final int baseWidth = main.width;
 		final int baseHeight = main.height;
 
-		// Note that since DeferredWorldRenderingPipeline uses the depth texture of the main Minecraft framebuffer,
-		// we'll be writing to that depth buffer directly automatically and won't need to futz around with copying
-		// depth buffer content.
-		//
-		// Previously, we had our own depth texture and then copied its content to the main Minecraft framebuffer.
-		// This worked with vanilla, but broke with mods that used the stencil buffer.
-		//
-		// This approach is a fairly succinct solution to the issue of having to deal with the main Minecraft
-		// framebuffer potentially having a depth-stencil buffer or similar - we'll automatically enable that to
-		// work properly since we re-use the depth buffer instead of trying to make our own.
-		//
-		// This is not a concern for depthtex1 / depthtex2 since the copy call extracts the depth values, and the
-		// shader pack only ever uses them to read the depth values.
-		if (((Blaze3dRenderTargetExt) main).iris$getColorBufferVersion() != lastColorTextureVersion || main.colorTextureId != lastColorTextureId) {
+		boolean renderDirectToWindow = false;
+		// Metal's mid-frame CAMetalDrawable acquisition stalls shader fly frames; keep direct-to-FBO-0 for Windows/Linux.
+		if (this.finalPass != null
+				&& !Minecraft.ON_OSX
+				&& main instanceof RenderTargetDirectExt
+				&& (Object) mc.getWindow() instanceof WindowResolutionExt
+				&& FramePresentation.isDirectAllowed()
+				&& IrisVideoSettings.colorSpace == ColorSpace.SRGB
+				&& !Minecraft.useShaderTransparency()
+				&& mc.gameRenderer.currentEffect() == null) {
+			WindowResolutionExt winExt = (WindowResolutionExt) (Object) mc.getWindow();
+			renderDirectToWindow = main.viewWidth == winExt.pupil$getActualFramebufferWidth()
+					&& main.viewHeight == winExt.pupil$getActualFramebufferHeight();
+		}
+
+		if (!renderDirectToWindow && (((Blaze3dRenderTargetExt) main).iris$getColorBufferVersion() != lastColorTextureVersion || main.colorTextureId != lastColorTextureId)) {
 			lastColorTextureVersion = ((Blaze3dRenderTargetExt) main).iris$getColorBufferVersion();
 			this.lastColorTextureId = main.colorTextureId;
 			colorHolder.addColorAttachment(0, lastColorTextureId);
 		}
 
+		boolean runSwapBeforeFinal = renderDirectToWindow
+				&& this.finalPass != null
+				&& this.finalPass.program.getActiveImages() == 0;
+
 		if (this.finalPass != null) {
-			// If there is a final pass, we use the shader-based full screen quad rendering pathway instead
-			// of just copying the color buffer.
-
-			colorHolder.bind();
-
-			FullScreenQuadRenderer.INSTANCE.begin();
-
+			boolean ranCompute = false;
 			for (ComputeProgram computeProgram : finalPass.computes) {
 				if (computeProgram != null) {
+					ranCompute = true;
 					computeProgram.use();
 					this.customUniforms.push(computeProgram);
 					computeProgram.dispatch(baseWidth, baseHeight);
 				}
 			}
 
-			IrisRenderSystem.memoryBarrier(GL43C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL43C.GL_TEXTURE_FETCH_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+			if (ranCompute) {
+				renderTargets.invalidateAllMipmaps();
+			}
+
+			if (runSwapBeforeFinal) {
+				// Avoid switching off FBO 0 between the final pass and swap copies on tile-based GPUs.
+				RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
+				runSwapPasses();
+			}
 
 			if (!finalPass.mipmappedBuffers.isEmpty()) {
 				RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
 
 				for (int index : finalPass.mipmappedBuffers) {
-					setupMipmapping(renderTargets.get(index), finalPass.stageReadsFromAlt.contains(index));
+					setupMipmapping(renderTargets, index, finalPass.stageReadsFromAlt.contains(index));
 				}
+			}
+
+			FullScreenQuadRenderer.INSTANCE.begin();
+
+			if (renderDirectToWindow) {
+				GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
+				RenderSystem.viewport(0, 0, baseWidth, baseHeight);
+			} else {
+				colorHolder.bind();
 			}
 
 			finalPass.program.use();
@@ -235,16 +265,6 @@ public class FinalPassRenderer {
 
 			FullScreenQuadRenderer.end();
 		} else {
-			// If there are no passes, we somehow need to transfer the content of the Iris color render targets into
-			// the main Minecraft framebuffer.
-			//
-			// Thus, the following call transfers the content of colortex0 into the main Minecraft framebuffer.
-			//
-			// Note that glCopyTexSubImage2D is not as strict as glBlitFramebuffer, so we don't have to worry about
-			// colortex0 having a weird format. This should just work.
-			//
-			// We could have used a shader here, but it should be about the same performance either way:
-			// https://stackoverflow.com/a/23994979/18166885
 			this.baseline.bindAsReadBuffer();
 
 			IrisRenderSystem.copyTexSubImage2D(main.colorTextureId, GL11C.GL_TEXTURE_2D, 0, 0, 0, 0, 0, baseWidth, baseHeight);
@@ -252,24 +272,26 @@ public class FinalPassRenderer {
 
 		RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
 
-		for (int i = 0; i < renderTargets.getRenderTargetCount(); i++) {
-			// Reset mipmapping states at the end of the frame.
-			resetRenderTarget(renderTargets.get(i));
+		long dirtyMain = renderTargets.getDirtyMipmapFilterMainMask();
+		long dirtyAlt = renderTargets.getDirtyMipmapFilterAltMask();
+		long dirtyAny = renderTargets.consumeDirtyMipmapFilterMask();
+		if (dirtyAny != 0L) {
+			int count = renderTargets.getRenderTargetCount();
+			for (int i = 0; i < count && i < 64; i++) {
+				long bit = 1L << i;
+				if ((dirtyAny & bit) != 0L) {
+					resetRenderTarget(renderTargets.get(i), (dirtyMain & bit) != 0L, (dirtyAlt & bit) != 0L);
+				}
+			}
+			RenderSystem.bindTexture(0);
 		}
 
-		for (SwapPass swapPass : swapPasses) {
-			// NB: We need to use bind(), not bindAsReadBuffer()... Previously we used bindAsReadBuffer() here which
-			//     broke TAA on many packs and on many drivers.
-			//
-			// Note that glCopyTexSubImage2D reads from the current GL_READ_BUFFER (given by glReadBuffer()) for the
-			// current framebuffer bound to GL_FRAMEBUFFER, but that is distinct from the current GL_READ_FRAMEBUFFER,
-			// which is what bindAsReadBuffer() binds.
-			//
-			// Also note that RenderTargets already calls readBuffer(0) for us.
-			swapPass.from.bind();
+		if (!runSwapBeforeFinal) {
+			runSwapPasses();
+		}
 
-			RenderSystem.bindTexture(swapPass.targetTexture);
-			GlStateManager._glCopyTexSubImage2D(GL20C.GL_TEXTURE_2D, 0, 0, 0, 0, 0, swapPass.width, swapPass.height);
+		if (renderDirectToWindow) {
+			((RenderTargetDirectExt) main).pupil$setDirectToScreen(true);
 		}
 
 		// Make sure to reset the viewport to how it was before... Otherwise weird issues could occur.
@@ -279,14 +301,23 @@ public class FinalPassRenderer {
 		ProgramSamplers.clearActiveSamplers();
 		GlStateManager._glUseProgram(0);
 
-		for (int i = 0; i < SamplerLimits.get().getMaxTextureUnits(); i++) {
-			// Unbind all textures that we may have used.
-			// NB: This is necessary for shader pack reloading to work properly
-			RenderSystem.activeTexture(GL15C.GL_TEXTURE0 + i);
-			RenderSystem.bindTexture(0);
-		}
-
 		RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
+	}
+
+	private void runSwapPasses() {
+		for (SwapPass swapPass : swapPasses) {
+			if (USE_COPY_IMAGE) {
+				GL43C.glCopyImageSubData(swapPass.sourceTexture, GL11C.GL_TEXTURE_2D, 0, 0, 0, 0,
+						swapPass.targetTexture, GL11C.GL_TEXTURE_2D, 0, 0, 0, 0, swapPass.width, swapPass.height, 1);
+			} else {
+				// NB: We need to use bind(), not bindAsReadBuffer()... Previously we used bindAsReadBuffer() here which
+				//     broke TAA on many packs and on many drivers.
+				swapPass.from.bind();
+
+				RenderSystem.bindTexture(swapPass.targetTexture);
+				GlStateManager._glCopyTexSubImage2D(GL20C.GL_TEXTURE_2D, 0, 0, 0, 0, 0, swapPass.width, swapPass.height);
+			}
+		}
 	}
 
 	public void recalculateSwapPassSize() {
@@ -296,49 +327,46 @@ public class FinalPassRenderer {
 			swapPass.from = renderTargets.createColorFramebuffer(ImmutableSet.of(), new int[] {swapPass.target});
 			swapPass.width = target.getWidth();
 			swapPass.height = target.getHeight();
+			swapPass.sourceTexture = target.getAltTexture();
 			swapPass.targetTexture = target.getMainTexture();
 		}
 	}
 
-	private static void setupMipmapping(RenderTarget target, boolean readFromAlt) {
+	private static void setupMipmapping(RenderTargets renderTargets, int index, boolean readFromAlt) {
+		RenderTarget target = renderTargets.get(index);
 		if (target == null) return;
 
 		int texture = readFromAlt ? target.getAltTexture() : target.getMainTexture();
 
-		// TODO: Only generate the mipmap if a valid mipmap hasn't been generated or if we've written to the buffer
-		// (since the last mipmap was generated)
-		//
-		// NB: We leave mipmapping enabled even if the buffer is written to again, this appears to match the
-		// behavior of ShadersMod/OptiFine, however I'm not sure if it's desired behavior. It's possible that a
-		// program could use mipmapped sampling with a stale mipmap, which probably isn't great. However, the
-		// sampling mode is always reset between frames, so this only persists after the first program to use
-		// mipmapping on this buffer.
-		//
-		// Also note that this only applies to one of the two buffers in a render target buffer pair - making it
-		// unlikely that this issue occurs in practice with most shader packs.
-		IrisRenderSystem.generateMipmaps(texture, GL20C.GL_TEXTURE_2D);
-
-		int filter = GL20C.GL_LINEAR_MIPMAP_LINEAR;
-		if (target.getInternalFormat().getPixelFormat().isInteger()) {
-			filter = GL20C.GL_NEAREST_MIPMAP_NEAREST;
+		if (renderTargets.needsMipmap(index, readFromAlt)) {
+			IrisRenderSystem.generateMipmaps(texture, GL20C.GL_TEXTURE_2D);
+			renderTargets.markMipmapValid(index, readFromAlt);
 		}
 
-		IrisRenderSystem.texParameteri(texture, GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
+		if (!renderTargets.isMipmapFilterActive(index, readFromAlt)) {
+			int filter = GL20C.GL_LINEAR_MIPMAP_LINEAR;
+			if (target.getInternalFormat().getPixelFormat().isInteger()) {
+				filter = GL20C.GL_NEAREST_MIPMAP_NEAREST;
+			}
+
+			IrisRenderSystem.texParameteri(texture, GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
+			renderTargets.markMipmapFilterActive(index, readFromAlt);
+		}
 	}
 
-	private static void resetRenderTarget(RenderTarget target) {
+	private static void resetRenderTarget(RenderTarget target, boolean resetMain, boolean resetAlt) {
 		if (target == null) return;
-		// Resets the sampling mode of the given render target and then unbinds it to prevent accidental sampling of it
-		// elsewhere.
 		int filter = GL20C.GL_LINEAR;
 		if (target.getInternalFormat().getPixelFormat().isInteger()) {
 			filter = GL20C.GL_NEAREST;
 		}
 
-		IrisRenderSystem.texParameteri(target.getMainTexture(), GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
-		IrisRenderSystem.texParameteri(target.getAltTexture(), GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
-
-		RenderSystem.bindTexture(0);
+		if (resetMain) {
+			IrisRenderSystem.texParameteri(target.getMainTexture(), GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
+		}
+		if (resetAlt) {
+			IrisRenderSystem.texParameteri(target.getAltTexture(), GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
+		}
 	}
 
 	// TODO: Don't just copy this from DeferredWorldRenderingPipeline

@@ -32,6 +32,11 @@ public class SodiumTerrainPipeline {
 	Optional<String> translucentTessControl = Optional.empty();
 	Optional<String> translucentTessEval = Optional.empty();
 	Optional<String> translucentFragment = Optional.empty();
+	Optional<String> shadowSolidVertex = Optional.empty();
+	Optional<String> shadowSolidGeometry = Optional.empty();
+	Optional<String> shadowSolidTessControl = Optional.empty();
+	Optional<String> shadowSolidTessEval = Optional.empty();
+	Optional<String> shadowSolidFragment = Optional.empty();
 	Optional<String> shadowVertex = Optional.empty();
 	Optional<String> shadowGeometry = Optional.empty();
 	Optional<String> shadowTessControl = Optional.empty();
@@ -72,7 +77,8 @@ public class SodiumTerrainPipeline {
 				sources.getGeometrySource().orElse(null),
 				sources.getTessControlSource().orElse(null),
 				sources.getTessEvalSource().orElse(null),
-				sources.getFragmentSource().orElse(null), parent.getTextureMap());
+				sources.getFragmentSource().orElse(null), parent.getTextureMap(),
+				sources.getDirectives().getAlphaTestOverride().orElse(null), false);
 			terrainSolidVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			terrainSolidGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			terrainSolidTessControl = Optional.ofNullable(result.get(PatchShaderType.TESS_CONTROL));
@@ -88,7 +94,8 @@ public class SodiumTerrainPipeline {
 				sources.getGeometrySource().orElse(null),
 				sources.getTessControlSource().orElse(null),
 				sources.getTessEvalSource().orElse(null),
-				sources.getFragmentSource().orElse(null), parent.getTextureMap());
+				sources.getFragmentSource().orElse(null), parent.getTextureMap(),
+				sources.getDirectives().getAlphaTestOverride().orElse(null), true);
 			terrainCutoutVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			terrainCutoutGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			terrainCutoutTessControl = Optional.ofNullable(result.get(PatchShaderType.TESS_CONTROL));
@@ -104,7 +111,8 @@ public class SodiumTerrainPipeline {
 				sources.getGeometrySource().orElse(null),
 				sources.getTessControlSource().orElse(null),
 				sources.getTessEvalSource().orElse(null),
-				sources.getFragmentSource().orElse(null), parent.getTextureMap());
+				sources.getFragmentSource().orElse(null), parent.getTextureMap(),
+				sources.getDirectives().getAlphaTestOverride().orElse(null), false);
 			translucentVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			translucentGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			translucentTessControl = Optional.ofNullable(result.get(PatchShaderType.TESS_CONTROL));
@@ -115,12 +123,29 @@ public class SodiumTerrainPipeline {
 		});
 
 		shadowSource.ifPresent(sources -> {
+			net.coderbot.iris.gl.blending.AlphaTestOverride shadowAlphaOverride =
+				sources.getDirectives().getAlphaTestOverride().orElse(null);
+
+			Map<PatchShaderType, String> solidResult = TransformPatcher.patchSodiumTerrain(
+				sources.getVertexSource().orElse(null),
+				sources.getGeometrySource().orElse(null),
+				sources.getTessControlSource().orElse(null),
+				sources.getTessEvalSource().orElse(null),
+				sources.getFragmentSource().orElse(null), parent.getTextureMap(),
+				shadowAlphaOverride, false);
+			shadowSolidVertex = Optional.ofNullable(solidResult.get(PatchShaderType.VERTEX));
+			shadowSolidGeometry = Optional.ofNullable(solidResult.get(PatchShaderType.GEOMETRY));
+			shadowSolidTessControl = Optional.ofNullable(solidResult.get(PatchShaderType.TESS_CONTROL));
+			shadowSolidTessEval = Optional.ofNullable(solidResult.get(PatchShaderType.TESS_EVAL));
+			shadowSolidFragment = Optional.ofNullable(solidResult.get(PatchShaderType.FRAGMENT));
+
 			Map<PatchShaderType, String> result = TransformPatcher.patchSodiumTerrain(
 				sources.getVertexSource().orElse(null),
 				sources.getGeometrySource().orElse(null),
 				sources.getTessControlSource().orElse(null),
 				sources.getTessEvalSource().orElse(null),
-				sources.getFragmentSource().orElse(null), parent.getTextureMap());
+				sources.getFragmentSource().orElse(null), parent.getTextureMap(),
+				shadowAlphaOverride, true);
 			shadowVertex = Optional.ofNullable(result.get(PatchShaderType.VERTEX));
 			shadowGeometry = Optional.ofNullable(result.get(PatchShaderType.GEOMETRY));
 			shadowTessControl = Optional.ofNullable(result.get(PatchShaderType.TESS_CONTROL));
@@ -194,6 +219,26 @@ public class SodiumTerrainPipeline {
 
 	public Optional<String> getTranslucentFragmentShaderSource() {
 		return translucentFragment;
+	}
+
+	public Optional<String> getShadowSolidVertexShaderSource() {
+		return shadowSolidVertex;
+	}
+
+	public Optional<String> getShadowSolidGeometryShaderSource() {
+		return shadowSolidGeometry;
+	}
+
+	public Optional<String> getShadowSolidTessControlShaderSource() {
+		return shadowSolidTessControl;
+	}
+
+	public Optional<String> getShadowSolidTessEvalShaderSource() {
+		return shadowSolidTessEval;
+	}
+
+	public Optional<String> getShadowSolidFragmentShaderSource() {
+		return shadowSolidFragment;
 	}
 
 	public Optional<String> getShadowVertexShaderSource() {

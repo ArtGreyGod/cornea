@@ -36,6 +36,8 @@ public class ShadowRenderTargets {
 
 	private boolean fullClearRequired;
 	private boolean translucentDepthDirty;
+	private boolean usesPreTranslucentDepth;
+	private final DepthCopyStrategy copyStrategy = DepthCopyStrategy.fastest(false);
 	private boolean[] hardwareFiltered;
 	private boolean[] linearFiltered;
 	private InternalTextureFormat[] formats;
@@ -125,7 +127,7 @@ public class ShadowRenderTargets {
 	}
 
 	private void create(int index) {
-		if (index > size) {
+		if (index >= size) {
 			throw new IllegalStateException("Tried to access buffer higher than allowed limit of " + size + "! If you're trying to use shadowcolor2-7, you need to activate it's feature flag!");
 		}
 
@@ -165,6 +167,14 @@ public class ShadowRenderTargets {
 		return depthSourceFb;
 	}
 
+	public void markPreTranslucentDepthUsed() {
+		this.usesPreTranslucentDepth = true;
+	}
+
+	public boolean usesPreTranslucentDepth() {
+		return this.usesPreTranslucentDepth;
+	}
+
 	public void copyPreTranslucentDepth() {
 		if (translucentDepthDirty) {
 			translucentDepthDirty = false;
@@ -173,7 +183,7 @@ public class ShadowRenderTargets {
 				GL30C.GL_DEPTH_BUFFER_BIT,
 				GL30C.GL_NEAREST);
 		} else {
-			DepthCopyStrategy.fastest(false).copy(depthSourceFb, mainDepth.getTextureId(), noTranslucentsDestFb, noTranslucents.getTextureId(),
+			copyStrategy.copy(depthSourceFb, mainDepth.getTextureId(), noTranslucentsDestFb, noTranslucents.getTextureId(),
 				resolution, resolution);
 		}
 	}
