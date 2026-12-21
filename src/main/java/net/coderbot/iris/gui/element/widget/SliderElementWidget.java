@@ -39,6 +39,7 @@ public class SliderElementWidget extends StringElementWidget {
 			// Release if the mouse went off the slider
 			if (!hovered) {
 				this.onReleased();
+				return;
 			}
 
 			whileDragging(x, width, mouseX);
@@ -90,7 +91,7 @@ public class SliderElementWidget extends StringElementWidget {
 
 	@Override
 	public boolean mouseReleased(double mx, double my, int button) {
-		if (button == GLFW.GLFW_MOUSE_BUTTON_1) {
+		if (button == GLFW.GLFW_MOUSE_BUTTON_1 && this.mouseDown) {
 			this.onReleased();
 
 			return true;

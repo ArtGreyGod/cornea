@@ -57,7 +57,9 @@ public class BooleanParser {
 						if (operationStack.isEmpty() || !operationStack.peek().equals(Operation.AND)) {
 							operationStack.push(Operation.OPEN);
 						}
-						i++;
+						if (i + 1 < expression.length() && expression.charAt(i + 1) == '&') {
+							i++;
+						}
 						operationStack.push(Operation.AND);
 						break;
 					}
@@ -71,7 +73,9 @@ public class BooleanParser {
 						if (!operationStack.isEmpty() && operationStack.peek().equals(Operation.AND)) {
 							evaluate(operationStack, valueStack, true);
 						}
-						i++;
+						if (i + 1 < expression.length() && expression.charAt(i + 1) == '|') {
+							i++;
+						}
 						operationStack.push(Operation.OR);
 						break;
 					}
@@ -91,10 +95,10 @@ public class BooleanParser {
 						evaluate(operationStack, valueStack, true);
 						break;
 					}
-					case ' ':
-						break;
 					default:
-						option += c;
+						if (!Character.isWhitespace(c)) {
+							option += c;
+						}
 						break;
 				}
 			}
@@ -132,13 +136,12 @@ public class BooleanParser {
 			booleanValue = valueLookup != null && valueLookup.getBooleanValueOrDefault(value);
 		}
 
-		if (!operationStack.isEmpty() && operationStack.peek() == Operation.NOT) {
+		while (!operationStack.isEmpty() && operationStack.peek() == Operation.NOT) {
 			// if there is a NOT, that needs to be handled immediately
 			operationStack.pop();
-			return !booleanValue;
-		} else {
-			return booleanValue;
+			booleanValue = !booleanValue;
 		}
+		return booleanValue;
 	}
 
 	/**
@@ -156,7 +159,7 @@ public class BooleanParser {
 		// if there is a bracket check if the whole bracket should be negated
 		if (!operationStack.isEmpty() && operationStack.peek() == Operation.OPEN) {
 			operationStack.pop();
-			if (!operationStack.isEmpty() && operationStack.peek() == Operation.NOT) {
+			while (!operationStack.isEmpty() && operationStack.peek() == Operation.NOT) {
 				value = operationStack.pop().compute(value, valueStack);
 			}
 		}

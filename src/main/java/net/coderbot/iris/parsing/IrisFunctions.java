@@ -118,16 +118,16 @@ public class IrisFunctions {
 			IrisFunctions.<II2BFunction>addBooleanVectorizable("equals", (a, b) -> a == b);
 			IrisFunctions.<FF2BFunction>add("equals", (a, b) -> a == b);
 
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC2, false, Vector2f::equals);
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC3, false, Vector3f::equals);
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC4, false, Vector4f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("equals", VectorType.VEC2, false, Vector2f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("equals", VectorType.VEC3, false, Vector3f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("equals", VectorType.VEC4, false, Vector4f::equals);
 
 			IrisFunctions.<II2BFunction>addBooleanVectorizable("notEquals", (a, b) -> a != b);
 			IrisFunctions.<FF2BFunction>add("notEquals", (a, b) -> a != b);
 
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC2, true, Vector2f::equals);
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC3, true, Vector3f::equals);
-			IrisFunctions.addBinaryToBooleanOpJOML("equal", VectorType.VEC4, true, Vector4f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("notEquals", VectorType.VEC2, true, Vector2f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("notEquals", VectorType.VEC3, true, Vector3f::equals);
+			IrisFunctions.addBinaryToBooleanOpJOML("notEquals", VectorType.VEC4, true, Vector4f::equals);
 
 			IrisFunctions.<II2BFunction>add("lessThanOrEquals", (a, b) -> a <= b);
 			IrisFunctions.<FF2BFunction>add("lessThanOrEquals", (a, b) -> a <= b);
@@ -283,7 +283,7 @@ public class IrisFunctions {
 									params[0].evaluateTo(context, functionReturn);
 									float min = functionReturn.floatReturn;
 									for (int i = 1; i < params.length; i++) {
-										params[1].evaluateTo(context, functionReturn);
+										params[i].evaluateTo(context, functionReturn);
 										min = Math.min(min, functionReturn.floatReturn);
 									}
 									functionReturn.floatReturn = min;
@@ -300,7 +300,7 @@ public class IrisFunctions {
 									params[0].evaluateTo(context, functionReturn);
 									float max = functionReturn.floatReturn;
 									for (int i = 1; i < params.length; i++) {
-										params[1].evaluateTo(context, functionReturn);
+										params[i].evaluateTo(context, functionReturn);
 										max = Math.max(max, functionReturn.floatReturn);
 									}
 									functionReturn.floatReturn = max;
@@ -317,7 +317,7 @@ public class IrisFunctions {
 									params[0].evaluateTo(context, functionReturn);
 									int min = functionReturn.intReturn;
 									for (int i = 1; i < params.length; i++) {
-										params[1].evaluateTo(context, functionReturn);
+										params[i].evaluateTo(context, functionReturn);
 										min = Math.min(min, functionReturn.intReturn);
 									}
 									functionReturn.intReturn = min;
@@ -334,7 +334,7 @@ public class IrisFunctions {
 									params[0].evaluateTo(context, functionReturn);
 									int max = functionReturn.intReturn;
 									for (int i = 1; i < params.length; i++) {
-										params[1].evaluateTo(context, functionReturn);
+										params[i].evaluateTo(context, functionReturn);
 										max = Math.max(max, functionReturn.intReturn);
 									}
 									functionReturn.intReturn = max;
@@ -463,22 +463,31 @@ public class IrisFunctions {
 												params[i + 1].evaluateTo(context, functionReturn);
 												return;
 											}
-											params[finalLength].evaluateTo(context, functionReturn);
 										}
+										params[finalLength].evaluateTo(context, functionReturn);
 									}
 								});
 							}
 
 							for (Type type : VectorType.AllVectorTypes) {
-								add("if", new AbstractTypedFunction(type, new Type[]{Type.Boolean, type, type}) {
+								Type[] paramTypes = new Type[length * 2 + 1];
+								for (int i = 0; i < length * 2; i += 2) {
+									paramTypes[i] = Type.Boolean;
+									paramTypes[i + 1] = type;
+								}
+								paramTypes[length * 2] = type;
+								int finalLength = length * 2;
+								add("if", new AbstractTypedFunction(type, paramTypes) {
 									@Override
 									public void evaluateTo(Expression[] params, FunctionContext context, FunctionReturn functionReturn) {
-										params[0].evaluateTo(context, functionReturn);
-
-										params[
-												functionReturn.booleanReturn ? 1 : 2
-												].evaluateTo(context, functionReturn);
-
+										for (int i = 0; i < finalLength; i += 2) {
+											params[i].evaluateTo(context, functionReturn);
+											if (functionReturn.booleanReturn) {
+												params[i + 1].evaluateTo(context, functionReturn);
+												return;
+											}
+										}
+										params[finalLength].evaluateTo(context, functionReturn);
 									}
 								});
 							}
@@ -1081,16 +1090,15 @@ public class IrisFunctions {
 				type,
 				new Type[]{type}
 		) {
-			final private T vector = type.create();
-
 			@SuppressWarnings("unchecked")
 			@Override
 			public void evaluateTo(Expression[] params, FunctionContext context, FunctionReturn functionReturn) {
 				params[0].evaluateTo(context, functionReturn);
 				T a = (T) functionReturn.objectReturn;
+				T result = type.create();
 
-				function.accept(a, this.vector);
-				functionReturn.objectReturn = this.vector;
+				function.accept(a, result);
+				functionReturn.objectReturn = result;
 			}
 		});
 	}
@@ -1100,8 +1108,6 @@ public class IrisFunctions {
 				type,
 				new Type[]{type, type}
 		) {
-			final private T vector = type.create();
-
 			@SuppressWarnings("unchecked")
 			@Override
 			public void evaluateTo(Expression[] params, FunctionContext context, FunctionReturn functionReturn) {
@@ -1110,9 +1116,10 @@ public class IrisFunctions {
 
 				params[1].evaluateTo(context, functionReturn);
 				T b = (T) functionReturn.objectReturn;
+				T result = type.create();
 
-				function.accept(a, b, this.vector);
-				functionReturn.objectReturn = this.vector;
+				function.accept(a, b, result);
+				functionReturn.objectReturn = result;
 			}
 		});
 	}
@@ -1122,8 +1129,6 @@ public class IrisFunctions {
 				type,
 				new Type[]{type, type, type}
 		) {
-			final private T vector = type.create();
-
 			@SuppressWarnings("unchecked")
 			@Override
 			public void evaluateTo(Expression[] params, FunctionContext context, FunctionReturn functionReturn) {
@@ -1135,9 +1140,10 @@ public class IrisFunctions {
 
 				params[2].evaluateTo(context, functionReturn);
 				T c = (T) functionReturn.objectReturn;
+				T result = type.create();
 
-				function.accept(a, b, c, this.vector);
-				functionReturn.objectReturn = this.vector;
+				function.accept(a, b, c, result);
+				functionReturn.objectReturn = result;
 			}
 		});
 	}
@@ -1149,7 +1155,7 @@ public class IrisFunctions {
 			boolean inverted,
 			ObjectObject2BooleanFunction<T, T> function) {
 		builder.add(name, new AbstractTypedFunction(
-				type,
+				Type.Boolean,
 				new Type[]{type, type}
 		) {
 			@SuppressWarnings("unchecked")
@@ -1161,7 +1167,7 @@ public class IrisFunctions {
 				params[1].evaluateTo(context, functionReturn);
 				T b = (T) functionReturn.objectReturn;
 
-				functionReturn.objectReturn = function.apply(a, b) != inverted;
+				functionReturn.booleanReturn = function.apply(a, b) != inverted;
 			}
 		});
 	}

@@ -52,6 +52,7 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 
 	public void rebuild() {
 		this.clearEntries();
+		this.elementWidgets.clear();
 		this.setScrollAmount(0);
 		OptionMenuConstructor.constructAndApplyToScreen(this.container, this.screen, this, navigation);
 	}
@@ -236,7 +237,8 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 				return false;
 			}
 
-			final ShaderPackScreen originalScreen = this.screen; // Also used to prevent invalid state
+			final ShaderPackScreen originalScreen = this.screen;
+			String originalPack = Iris.getCurrentPackName();
 
 			FileDialogUtil.fileSelectDialog(
 					FileDialogUtil.DialogType.OPEN, "Import Shader Settings from File",
@@ -249,9 +251,11 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 					return;
 				}
 
-				if (Minecraft.getInstance().screen == originalScreen) {
-					path.ifPresent(originalScreen::importPackOptions);
-				}
+				Minecraft.getInstance().execute(() -> {
+					if (Minecraft.getInstance().screen == originalScreen && originalPack.equals(Iris.getCurrentPackName())) {
+						path.ifPresent(originalScreen::importPackOptions);
+					}
+				});
 			});
 
 			return true;
@@ -274,9 +278,10 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 				return false;
 			}
 
+			Path exportSource = Iris.getShaderpacksDirectory().resolve(Iris.getCurrentPackName() + ".txt");
 			FileDialogUtil.fileSelectDialog(
 					FileDialogUtil.DialogType.SAVE, "Export Shader Settings to File",
-					Iris.getShaderpacksDirectory().resolve(Iris.getCurrentPackName() + ".txt"),
+					exportSource,
 					"Shader Pack Settings (.txt)", "*.txt")
 			.whenComplete((path, err) -> {
 				if (err != null) {
@@ -290,7 +295,7 @@ public class ShaderPackOptionList extends IrisObjectSelectionList<ShaderPackOpti
 
 					// Dirty way of getting the currently applied settings as a Properties, directly
 					// opens and copies out of the saved settings file if it is present
-					Path sourceTxtPath = Iris.getShaderpacksDirectory().resolve(Iris.getCurrentPackName() + ".txt");
+					Path sourceTxtPath = exportSource;
 					if (Files.exists(sourceTxtPath)) {
 						try (InputStream in = Files.newInputStream(sourceTxtPath)) {
 							toSave.load(in);

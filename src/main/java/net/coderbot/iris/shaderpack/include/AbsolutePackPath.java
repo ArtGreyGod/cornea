@@ -26,7 +26,7 @@ public class AbsolutePackPath {
 
 		int lastSlash = path.lastIndexOf('/');
 
-		return Optional.of(new AbsolutePackPath(path.substring(0, lastSlash)));
+		return Optional.of(new AbsolutePackPath(lastSlash == 0 ? "/" : path.substring(0, lastSlash)));
 	}
 
 	public AbsolutePackPath resolve(String path) {

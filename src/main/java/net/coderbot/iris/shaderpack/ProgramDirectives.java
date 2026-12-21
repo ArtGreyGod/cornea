@@ -191,7 +191,23 @@ public class ProgramDirectives {
 		return mipmappedBuffers;
 	}
 
-	public ImmutableMap<Integer, Boolean> getExplicitFlips() {
-		return explicitFlips;
+	/** Explicit true can add an unwritten buffer, but must never flip a draw buffer twice. */
+	public ImmutableSet<Integer> getFlips(int[] outputs) {
+		return resolveFlips(outputs, explicitFlips);
+	}
+
+	static ImmutableSet<Integer> resolveFlips(int[] outputs, ImmutableMap<Integer, Boolean> overrides) {
+		ImmutableSet.Builder<Integer> flips = ImmutableSet.builder();
+		for (int output : outputs) {
+			if (!overrides.containsKey(output)) {
+				flips.add(output);
+			}
+		}
+		overrides.forEach((buffer, enabled) -> {
+			if (enabled) {
+				flips.add(buffer);
+			}
+		});
+		return flips.build();
 	}
 }

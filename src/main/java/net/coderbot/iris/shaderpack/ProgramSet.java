@@ -144,7 +144,7 @@ public class ProgramSet implements ProgramSetInterface {
 
 		this.composite = readProgramArray(directory, sourceProvider, "composite", shaderProperties);
 		this.compositeCompute = new ComputeSource[composite.length][];
-		for (int i = 0; i < deferred.length; i++) {
+		for (int i = 0; i < composite.length; i++) {
 			this.compositeCompute[i] = readComputeArray(directory, sourceProvider, "composite" + ((i == 0) ? "" : i), shaderProperties);
 		}
 		this.compositeFinal = readProgramSource(directory, sourceProvider, "final", this, shaderProperties);

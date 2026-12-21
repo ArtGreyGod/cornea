@@ -141,13 +141,22 @@ public class IrisConfig {
 		enableDebugOptions = "true".equals(properties.getProperty("enableDebugOptions"));
 		disableUpdateMessage = "true".equals(properties.getProperty("disableUpdateMessage"));
 		usePupilRenderer = !"false".equalsIgnoreCase(properties.getProperty("usePupilRenderer", "true").trim());
+		boolean repaired = false;
 		try {
 			IrisVideoSettings.shadowDistance = Integer.parseInt(properties.getProperty("maxShadowRenderDistance", "32"));
+		} catch (NumberFormatException e) {
+			Iris.logger.warn("Invalid shadow distance, using 32");
+			IrisVideoSettings.shadowDistance = 32;
+			repaired = true;
+		}
+		try {
 			IrisVideoSettings.colorSpace = ColorSpace.valueOf(properties.getProperty("colorSpace", "SRGB"));
 		} catch (IllegalArgumentException e) {
-			Iris.logger.error("Shadow distance setting reset; value is invalid.");
-			IrisVideoSettings.shadowDistance = 32;
+			Iris.logger.warn("Invalid color space, using sRGB");
 			IrisVideoSettings.colorSpace = ColorSpace.SRGB;
+			repaired = true;
+		}
+		if (repaired) {
 			save();
 		}
 

@@ -30,7 +30,7 @@ public abstract class CustomTextureData {
 	public static final class LightmapMarker extends CustomTextureData {
 		@Override
 		public boolean equals(Object obj) {
-			return obj.getClass() == this.getClass();
+			return obj instanceof LightmapMarker;
 		}
 
 		@Override

@@ -147,9 +147,14 @@ public class IncludeGraph {
 	private void detectCycle() {
 		List<AbsolutePackPath> cycle = new ArrayList<>();
 		Set<AbsolutePackPath> visited = new HashSet<>();
+		// Each common include can be reachable from hundreds of entry points.
+		Set<AbsolutePackPath> finished = new HashSet<>();
 
 		for (AbsolutePackPath start : nodes.keySet()) {
-			if (exploreForCycles(start, cycle, visited)) {
+			if (exploreForCycles(start, cycle, visited, finished)) {
+				// Discard the acyclic prefix when the cycle starts below the traversal root.
+				AbsolutePackPath cycleStart = cycle.get(cycle.size() - 1);
+				cycle = new ArrayList<>(cycle.subList(cycle.indexOf(cycleStart), cycle.size()));
 				AbsolutePackPath lastFilePath = null;
 
 				StringBuilder error = new StringBuilder();
@@ -164,16 +169,16 @@ public class IncludeGraph {
 					int lineNumber = -1;
 
 					for (Map.Entry<Integer, AbsolutePackPath> include : lastFile.getIncludes().entrySet()) {
-						if (include.getValue() == node) {
+						if (include.getValue().equals(node)) {
 							lineNumber = include.getKey() + 1;
 						}
 					}
 
 					String badLine = lastFile.getLines().get(lineNumber - 1);
 
-					String detailMessage = node.equals(start) ? "final #include in cycle" : "#include involved in cycle";
+					String detailMessage = node.equals(cycleStart) ? "final #include in cycle" : "#include involved in cycle";
 
-					if (lastFilePath.equals(start)) {
+					if (lastFilePath.equals(cycleStart)) {
 						// first node in cycle
 						error.append(new RusticError("error", "#include cycle detected",
 							detailMessage, lastFilePath.getPathString(), lineNumber, badLine));
@@ -197,7 +202,11 @@ public class IncludeGraph {
 		}
 	}
 
-	private boolean exploreForCycles(AbsolutePackPath frontier, List<AbsolutePackPath> path, Set<AbsolutePackPath> visited) {
+	private boolean exploreForCycles(AbsolutePackPath frontier, List<AbsolutePackPath> path, Set<AbsolutePackPath> visited,
+									 Set<AbsolutePackPath> finished) {
+		if (finished.contains(frontier)) {
+			return false;
+		}
 		if (visited.contains(frontier)) {
 			path.add(frontier);
 			return true;
@@ -212,13 +221,14 @@ public class IncludeGraph {
 				continue;
 			}
 
-			if (exploreForCycles(included, path, visited)) {
+			if (exploreForCycles(included, path, visited, finished)) {
 				return true;
 			}
 		}
 
 		path.remove(path.size() - 1);
 		visited.remove(frontier);
+		finished.add(frontier);
 
 		return false;
 	}

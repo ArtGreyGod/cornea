@@ -149,7 +149,9 @@ public class ShaderProperties {
 			}
 
 			if ("clouds".equals(key)) {
-				if ("off".equals(value)) {
+				if ("true".equals(value) || "default".equals(value)) {
+					cloudSetting = CloudSetting.DEFAULT;
+				} else if ("off".equals(value) || "false".equals(value)) {
 					cloudSetting = CloudSetting.OFF;
 				} else if ("fast".equals(value)) {
 					cloudSetting = CloudSetting.FAST;
@@ -322,16 +324,10 @@ public class ShaderProperties {
 						return;
 					}
 
-					String[] modeArray = value.split(" ");
-					int[] modes = new int[modeArray.length];
-
-					int i = 0;
-					for (String modeName : modeArray) {
-						modes[i] = BlendModeFunction.fromString(modeName).get().getGlId();
-						i++;
+					BlendMode mode = parseBlendMode(value);
+					if (mode != null) {
+						bufferBlendOverrides.computeIfAbsent(parts[0], list -> new ArrayList<>()).add(new BufferBlendInformation(index, mode));
 					}
-
-					bufferBlendOverrides.computeIfAbsent(parts[0], list -> new ArrayList<>()).add(new BufferBlendInformation(index, new BlendMode(modes[0], modes[1], modes[2], modes[3])));
 
 					return;
 				}
@@ -341,16 +337,10 @@ public class ShaderProperties {
 					return;
 				}
 
-				String[] modeArray = value.split(" ");
-				int[] modes = new int[modeArray.length];
-
-				int i = 0;
-				for (String modeName : modeArray) {
-					modes[i] = BlendModeFunction.fromString(modeName).get().getGlId();
-					i++;
+				BlendMode mode = parseBlendMode(value);
+				if (mode != null) {
+					blendModeOverrides.put(pass, new BlendModeOverride(mode));
 				}
-
-				blendModeOverrides.put(pass, new BlendModeOverride(new BlendMode(modes[0], modes[1], modes[2], modes[3])));
 			});
 
 			handleProgramEnabledDirective("program.", key, value, program -> {
@@ -372,8 +362,8 @@ public class ShaderProperties {
 						return;
 					}
 
-					if (trueIndex > 8) {
-						Iris.logger.fatal("SSBO's cannot use buffer numbers higher than 8, they're reserved!");
+					if (trueIndex < 0 || trueIndex > 8) {
+						Iris.logger.fatal("SSBO binding indices must be between 0 and 8.");
 						return;
 					}
 
@@ -391,8 +381,8 @@ public class ShaderProperties {
 						return;
 					}
 
-					if (trueIndex > 8) {
-						Iris.logger.fatal("SSBO's cannot use buffer numbers higher than 8, they're reserved!");
+					if (trueIndex < 0 || trueIndex > 8) {
+						Iris.logger.fatal("SSBO binding indices must be between 0 and 8.");
 						return;
 					}
 
@@ -650,6 +640,23 @@ public class ShaderProperties {
 		return false;
 	}
 
+	private static BlendMode parseBlendMode(String value) {
+		String[] names = value.trim().split("\\s+");
+		if (names.length != 4) {
+			Iris.logger.warn("Expected four blend factors, got {}", value);
+			return null;
+		}
+		int[] modes = new int[4];
+		for (int i = 0; i < modes.length; i++) {
+			Optional<BlendModeFunction> mode = BlendModeFunction.fromString(names[i]);
+			if (!mode.isPresent()) {
+				return null;
+			}
+			modes[i] = mode.get().getGlId();
+		}
+		return new BlendMode(modes[0], modes[1], modes[2], modes[3]);
+	}
+
 	private static void handlePassDirective(String prefix, String key, String value, Consumer<String> handler) {
 		if (key.startsWith(prefix)) {
 			String pass = key.substring(prefix.length());
@@ -659,10 +666,8 @@ public class ShaderProperties {
 	}
 
 	private static void handleProgramEnabledDirective(String prefix, String key, String value, Consumer<String> handler) {
-		if (key.startsWith(prefix)) {
-			String program = key.substring(prefix.length(), key.indexOf(".", prefix.length()));
-
-			handler.accept(program);
+		if (key.startsWith(prefix) && key.endsWith(".enabled") && key.length() > prefix.length() + ".enabled".length()) {
+			handler.accept(key.substring(prefix.length(), key.length() - ".enabled".length()));
 		}
 	}
 
@@ -688,6 +693,10 @@ public class ShaderProperties {
 	private static void handleTwoArgDirective(String prefix, String key, String value, BiConsumer<String, String> handler) {
 		if (key.startsWith(prefix)) {
 			int endOfPassIndex = key.indexOf(".", prefix.length());
+			if (endOfPassIndex <= prefix.length() || endOfPassIndex == key.length() - 1) {
+				Iris.logger.warn("Ignoring malformed shader property {}", key);
+				return;
+			}
 			String stage = key.substring(prefix.length(), endOfPassIndex);
 			String sampler = key.substring(endOfPassIndex + 1);
 

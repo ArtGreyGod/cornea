@@ -97,9 +97,11 @@ public class PackShadowDirectives {
 
 		this.depthSamplingSettings = ImmutableList.of(new DepthSamplingSettings(), new DepthSamplingSettings());
 
-		ImmutableList.Builder<SamplingSettings> colorSamplingSettings = ImmutableList.builder();
-
+		// Register directives before any GL targets exist. Only the settings are eager.
 		this.colorSamplingSettings = new Int2ObjectArrayMap<>();
+		for (int i = 0; i < MAX_SHADOW_COLOR_BUFFERS_IRIS; i++) {
+			colorSamplingSettings.put(i, new SamplingSettings());
+		}
 	}
 
 	public PackShadowDirectives(PackShadowDirectives shadowDirectives) {
@@ -289,10 +291,10 @@ public class PackShadowDirectives {
 		// Find any per-sampler overrides for the shadow depth mipmap setting
 		for (int i = 0; i < samplers.size(); i++) {
 			String name = "shadowcolor" + i + "Mipmap";
-			directives.acceptConstBooleanDirective(name, samplers.computeIfAbsent(i, sa -> new SamplingSettings())::setMipmap);
+			directives.acceptConstBooleanDirective(name, samplers.get(i)::setMipmap);
 
 			name = "shadowColor" + i + "Mipmap";
-			directives.acceptConstBooleanDirective(name, samplers.computeIfAbsent(i, sa -> new SamplingSettings())::setMipmap);
+			directives.acceptConstBooleanDirective(name, samplers.get(i)::setMipmap);
 		}
 	}
 
@@ -316,15 +318,17 @@ public class PackShadowDirectives {
 		for (int i = 0; i < samplers.size(); i++) {
 			String name = "shadowcolor" + i + "Nearest";
 
-			directives.acceptConstBooleanDirective(name, samplers.computeIfAbsent(i, sa -> new SamplingSettings())::setNearest);
+			directives.acceptConstBooleanDirective(name, samplers.get(i)::setNearest);
 
 			name = "shadowColor" + i + "Nearest";
 
-			directives.acceptConstBooleanDirective(name, samplers.computeIfAbsent(i, sa -> new SamplingSettings())::setNearest);
+			directives.acceptConstBooleanDirective(name, samplers.get(i)::setNearest);
+
+			directives.acceptConstBooleanDirective("shadowcolor" + i + "MinMagNearest", samplers.get(i)::setNearest);
 
 			name = "shadowColor" + i + "MinMagNearest";
 
-			directives.acceptConstBooleanDirective(name, samplers.computeIfAbsent(i, sa -> new SamplingSettings())::setNearest);
+			directives.acceptConstBooleanDirective(name, samplers.get(i)::setNearest);
 		}
 	}
 
