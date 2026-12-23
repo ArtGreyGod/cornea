@@ -28,6 +28,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.OptionsScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
@@ -98,6 +99,15 @@ public final class M3CaptureMod implements ClientModInitializer {
         TRANSLUCENT,
         /** Entities with an outline that is visible through walls. */
         GLOWING,
+        /** The inventory with block items (a chest) and chat text with shadows, drawn over the world. Only runs if it's asked for. */
+        INVENTORY,
+        /**
+         * Blocks change every tick through the server, as when other players build, and end as air. Whatever is still
+         * drawn afterwards is a stale mesh. Only runs if it's asked for.
+         */
+        CHURN,
+        /** Like {@link #CHURN}, but the player leaves until the chunks unload, and the cubes become air meanwhile. */
+        CHURN_AWAY,
         /** Flies far through new terrain and back again, to see whether memory is freed. Only runs if it's asked for. */
         FLIGHT
     }
@@ -724,7 +734,7 @@ public final class M3CaptureMod implements ClientModInitializer {
     }
 
     private void tickScene(Minecraft mc, Scene scene) throws IOException {
-        if (ONLY_SCENES.isEmpty() ? scene == Scene.FLIGHT : !ONLY_SCENES.contains(scene.name())) {
+        if (ONLY_SCENES.isEmpty() ? scene == Scene.FLIGHT || scene == Scene.INVENTORY || scene == Scene.CHURN || scene == Scene.CHURN_AWAY : !ONLY_SCENES.contains(scene.name())) {
             nextScene(false);
             return;
         }
@@ -766,6 +776,25 @@ public final class M3CaptureMod implements ClientModInitializer {
                     runCommand(mc, "effect give @e[type=!player] glowing 1000 0 true");
                     teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, yaw, pitch);
                     break;
+                case INVENTORY:
+                    runCommand(mc, "time set 6000");
+                    runCommand(mc, "gamemode survival @p");
+                    runCommand(mc, "clear @p");
+                    runCommand(mc, "give @p chest 3");
+                    runCommand(mc, "give @p crafting_table 1");
+                    runCommand(mc, "give @p furnace 1");
+                    runCommand(mc, "give @p oak_stairs 1");
+                    runCommand(mc, "give @p diamond_sword 1");
+                    runCommand(mc, "tellraw @a [{\"text\":\"Player42 was slain by \",\"color\":\"white\"},{\"text\":\"Zombie6208\",\"color\":\"red\"}]");
+                    runCommand(mc, "tellraw @a {\"text\":\"Set own game mode to Creative Mode\",\"color\":\"yellow\"}");
+                    teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, yaw, pitch);
+                    break;
+                case CHURN:
+                case CHURN_AWAY:
+                    runCommand(mc, "time set 6000");
+                    churnTicks = 0;
+                    teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, yaw, pitch);
+                    break;
                 case TRANSLUCENT:
                     teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, TRANSLUCENT_Y + 6, baseZ - 70.5, yaw, pitch);
                     break;
@@ -790,6 +819,39 @@ public final class M3CaptureMod implements ClientModInitializer {
         // Dimension changes close the open screen, so wait for the teleport to finish first.
         if (scene == Scene.MENU && mc.screen == null && waitTicks >= 40) {
             mc.setScreen(new ShaderPackScreen(null));
+        }
+
+        if (scene == Scene.CHURN_AWAY && churnTicks < AWAY_TICKS) {
+            churnTicks++;
+            IntegratedServer server = mc.getSingleplayerServer();
+            int tick = churnTicks;
+            if (tick > 20 && tick < 140) {
+                // Changes while nearby, then leave while they keep going
+                server.execute(() -> churn(server, tick));
+            } else if (tick == 140) {
+                teleportPlayer(mc, Level.OVERWORLD, baseX + 2000.5, baseY + 80, baseZ + 0.5, yaw, pitch);
+            } else if (tick > 140 && tick < 300 && tick % 10 == 0) {
+                server.execute(() -> churn(server, tick));
+            } else if (tick == 300) {
+                server.execute(() -> churn(server, CHURN_TICKS));
+            } else if (tick == AWAY_TICKS - 1) {
+                teleportPlayer(mc, Level.OVERWORLD, baseX + 0.5, baseY + 1.5, baseZ + 1.5, yaw, pitch);
+                waitTicks = 0;
+            }
+            return;
+        }
+
+        if (scene == Scene.CHURN && churnTicks < CHURN_TICKS) {
+            if (++churnTicks > 20) {
+                IntegratedServer server = mc.getSingleplayerServer();
+                int tick = churnTicks;
+                server.execute(() -> churn(server, tick));
+            }
+            return;
+        }
+
+        if (scene == Scene.INVENTORY && mc.screen == null && waitTicks >= 40) {
+            mc.setScreen(new InventoryScreen(mc.player));
         }
 
         // A torch emits particles randomly. Keep real flame particles in view while sampling
@@ -840,14 +902,43 @@ public final class M3CaptureMod implements ClientModInitializer {
                 parseLeadingFps(mc.fpsString),
                 GlCoreContext.get().getGlErrorCount()));
 
-        if (scene == Scene.MENU) {
+        if (scene == Scene.MENU || scene == Scene.INVENTORY) {
             mc.setScreen(null);
+        }
+        if (scene == Scene.INVENTORY) {
+            runCommand(mc, "clear @p");
+            runCommand(mc, "gamemode creative @p");
         }
         if (scene == Scene.GLOWING) {
             runCommand(mc, "effect clear @e[type=!player] glowing");
         }
 
         nextScene(featureTest);
+    }
+
+    private static final int CHURN_TICKS = 220;
+    private static final int AWAY_TICKS = 340;
+    private int churnTicks;
+
+    /** Cubes across section borders, in front of the camera, that switch between stone, glowstone, glass and air. */
+    private void churn(IntegratedServer server, int tick) {
+        ServerLevel level = server.getLevel(Level.OVERWORLD);
+        BlockState[] states = {Blocks.STONE.defaultBlockState(), Blocks.GLOWSTONE.defaultBlockState(),
+                Blocks.GLASS.defaultBlockState(), Blocks.AIR.defaultBlockState()};
+        for (int k = 0; k < 6; k++) {
+            int x0 = (baseX & ~15) - 18 + k * 7;
+            int z0 = (baseZ & ~15) - 18 - (k % 2) * 16;
+            int y0 = baseY + 1;
+            // Every cube ends as air
+            BlockState state = tick >= CHURN_TICKS - 1 ? states[3] : states[(tick + k) % states.length];
+            for (int x = x0; x < x0 + 4; x++) {
+                for (int y = y0; y < y0 + 4; y++) {
+                    for (int z = z0; z < z0 + 4; z++) {
+                        level.setBlock(new BlockPos(x, y, z), state, 3);
+                    }
+                }
+            }
+        }
     }
 
     private void tickFlight(Minecraft mc) {
