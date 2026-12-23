@@ -37,7 +37,7 @@
   "depends": {
     "fabricloader": ">=0.12.3",
     "minecraft": "1.16.1",
-    "pupil": ">=0.2.1"
+    "pupil": ">=0.2.2"
   },
   "breaks": {
     "iris": "*",
