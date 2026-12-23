@@ -9,6 +9,7 @@ import dev.cornea.pupil.client.util.RenderTargetDirectExt;
 import dev.cornea.pupil.client.util.WindowResolutionExt;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import net.coderbot.iris.mixin.GlStateManagerAccessor;
 import net.coderbot.iris.colorspace.ColorSpace;
 import net.coderbot.iris.features.FeatureFlags;
 import net.coderbot.iris.gui.option.IrisVideoSettings;
@@ -184,6 +185,10 @@ public class FinalPassRenderer {
 	}
 
 	public void renderFinalPass() {
+		// The GUI is drawn next. Without depth writes, its depth clear does nothing and block items and text shadows
+		// are drawn in the wrong order (a chest showed its inside, text its shadow), so the mask is restored at the end.
+		final boolean depthMaskBefore = GlStateManagerAccessor.getDEPTH().mask;
+
 		RenderSystem.disableBlend();
 		RenderSystem.disableAlphaTest();
 		RenderSystem.depthMask(false);
@@ -302,6 +307,7 @@ public class FinalPassRenderer {
 		GlStateManager._glUseProgram(0);
 
 		RenderSystem.activeTexture(GL15C.GL_TEXTURE0);
+		RenderSystem.depthMask(depthMaskBefore);
 	}
 
 	private void runSwapPasses() {
